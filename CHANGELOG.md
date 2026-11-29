@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2
+
+- Parameter Info (Ctrl+Shift+Space) fits its text again instead of opening as a tall box: the window now sizes itself to
+  its content, which the editor's own style no longer did under the Fluent theme.
+
 ## 0.12.1
 
 - Arabic explanations: a sign or bracket next to code stays in its place ("-7 (بلا…" no longer shows as "( 7-بلا…").

@@ -424,6 +424,9 @@ public sealed class IntelliSense
             BorderBrush = (Brush)Application.Current.Resources["BorderBrush"],
             MaxWidth = 640,
             MaxHeight = 420,
+            // AvalonEdit sets this in its theme style, which the Fluent theme doesn't apply: without it the window opened
+            // at Windows' default size, a tall box around one line.
+            SizeToContent = SizeToContent.WidthAndHeight,
         };
         window.Closed += (_, _) => { if (insight == window) { insight = null; insightParen = -1; } };
         insight = window;
