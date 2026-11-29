@@ -94,3 +94,49 @@ public class LanguagePackTests
         Assert.False(Explanations.HasArabic("void: no value back"));
     }
 }
+
+public class ArabicPackTests
+{
+    /// <summary>The Arabic pack in languagepacks/ar, found by walking up from the test's folder.</summary>
+    private static string PackFile()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            var file = Path.Combine(dir.FullName, "languagepacks", "ar", LanguagePack.FileName);
+            if (File.Exists(file)) return file;
+        }
+        throw new FileNotFoundException("languagepacks/ar/pack.json");
+    }
+
+    [Fact]
+    public void TranslatesEveryText()
+    {
+        var pack = LanguagePack.Parse(File.ReadAllText(PackFile()));
+        Assert.Equal("ar", pack.Id);
+        foreach (var (section, texts) in new (PackSection, IEnumerable<(string Id, string English)>)[]
+                 {
+                     (PackSection.Keywords, KeywordGuide.All), (PackSection.Errors, ErrorExplanations.All),
+                     (PackSection.Functions, BuiltInFunctions.AllExplanations), (PackSection.Labels, LearnerLabels.All),
+                 })
+            foreach (var (id, _) in texts)
+                Assert.True(pack.Text(section, id) is { } text && Explanations.HasArabic(text), $"{section} {id} has no Arabic");
+    }
+
+    [Fact]
+    public void ShowsArabicOnlyWhileInstalled()
+    {
+        try
+        {
+            Explanations.Pack = LanguagePack.Parse(File.ReadAllText(PackFile()));
+            Explanations.Language = ExplanationLanguage.Pack;
+            Assert.Contains("فاصلة منقوطة", ErrorExplanations.Explain("; expected", "CS1002", "csharp"));
+            Assert.True(Explanations.HasArabic(KeywordGuide.Explain("void", "csharp")!));
+        }
+        finally
+        {
+            Explanations.Pack = null;
+            Explanations.Language = ExplanationLanguage.English;
+        }
+        Assert.False(Explanations.HasArabic(KeywordGuide.Explain("void", "csharp")!));
+    }
+}
