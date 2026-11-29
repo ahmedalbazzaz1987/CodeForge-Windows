@@ -103,6 +103,36 @@ jobs:
           if (Test-Path "Registry::HKEY_CURRENT_USER\Software\Classes\Directory\shell\CodeForge") { throw "Uninstalling left the Open with entry" }
           Write-Host "Installer OK: installs, starts and uninstalls cleanly"
 
+      - name: Arabic language pack
+        shell: pwsh
+        run: |
+          # A separate download, never part of Kryndev's own zip or setup. Its names don't end in -windows.zip or
+          # -setup.exe, which the app's updater looks for.
+          $pack = Get-Content languagepacks/ar/pack.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $version = $pack.version
+          $zip = "Kryndev-ArabicPack-$version.zip"
+          Compress-Archive -Path languagepacks/ar/pack.json, languagepacks/ar/README.txt -DestinationPath $zip
+          "$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())  $zip" | Out-File -Encoding ascii "$zip.sha256"
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc /Qp "/DPackVersion=$version" installer\ArabicPack.iss
+          if ($LASTEXITCODE -ne 0) { throw "The Arabic pack installer didn't build" }
+          $setup = "Kryndev-ArabicPack-$version.exe"
+          Move-Item "dist\$setup" $setup
+          "$((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())  $setup" | Out-File -Encoding ascii "$setup.sha256"
+          "PACK_ZIP=$zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "PACK_SETUP=$setup" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          # Install it quietly, check the one file it adds, uninstall it, and check nothing is left.
+          $installed = Join-Path $env:APPDATA "CodeForge\LanguagePacks\ar\pack.json"
+          $p = Start-Process -FilePath ".\$setup" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The pack setup failed with exit code $($p.ExitCode)" }
+          if (-not (Test-Path $installed)) { throw "The pack setup didn't install pack.json" }
+          $u = Join-Path $env:APPDATA "CodeForge\LanguagePacks\.uninstall-ar\unins000.exe"
+          Start-Process -FilePath $u -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Start-Sleep -Seconds 3
+          if (Test-Path $installed) { throw "Uninstalling the pack left pack.json behind" }
+          Write-Host "Arabic pack OK: $zip and $setup install and uninstall cleanly"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -115,6 +145,7 @@ jobs:
           path: |
             Kryndev-*-windows.zip*
             Kryndev-*-setup.exe*
+            Kryndev-ArabicPack-*
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -128,4 +159,4 @@ jobs:
           $notes = (Get-Content CHANGELOG.md -Raw) -split "(?m)^## " | Where-Object { $_ -match "^$([regex]::Escape($version))\s" } | Select-Object -First 1
           $notes = ($notes -replace "^\S+\s*", "").Trim()
           if (-not $notes) { $notes = "Kryndev $version for Windows" }
-          gh release create "${{ github.ref_name }}" $env:SETUP "$env:SETUP.sha256" $env:ZIP "$env:ZIP.sha256" --title "Kryndev $version for Windows" --notes $notes
+          gh release create "${{ github.ref_name }}" $env:SETUP "$env:SETUP.sha256" $env:ZIP "$env:ZIP.sha256" $env:PACK_ZIP "$env:PACK_ZIP.sha256" $env:PACK_SETUP "$env:PACK_SETUP.sha256" --title "Kryndev $version for Windows" --notes $notes

@@ -26,6 +26,9 @@ A small, self-updating, Visual Studio-style IDE for Windows, written in C# with 
 - **Help for learners**: Parameter Info (Ctrl+Shift+Space) shows how to call the function you're in; the completion
   list explains the selected item (keywords and CSS properties included); snippets have fields to Tab through; and
   common errors are explained in plain words in Quick Info and the Error List.
+- **Arabic language pack** (optional): Tools ▸ Language Packs installs Arabic explanations for learners, shown right to
+  left; remove it any time to go back to English. Also available as `Kryndev-ArabicPack-<version>.exe` and `.zip` in
+  each release.
 - **Git Changes and refactoring**: stage, commit, fetch, pull, push, branches, history and blame; Rename, Extract
   Method and Quick Actions (Ctrl+.).
 - **Class View, Object Browser and Server Explorer**: browse the project's types and members; connect to SQLite,

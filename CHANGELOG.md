@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+- **Language packs** (Tools ▸ Language Packs): an optional download that translates the explanations for learners —
+  what keywords and built-in functions mean, and how to fix errors. The first is the **Arabic pack 1.0.0**, which
+  explains all 305 of them in Arabic, right to left, with the code inside kept left to right.
+  - Install it from that window (downloaded from the release and checked against its SHA-256), from its zip, or with its
+    own small setup, `Kryndev-ArabicPack-1.0.0.exe`, which shows in Windows' Installed apps.
+  - Tools ▸ Options ▸ Explanations for learners chooses Arabic, Arabic then English, or English.
+  - Menus and the rest of Kryndev stay in English. Removing the pack (in the same window or from Installed apps)
+    brings back English right away; without a pack nothing changes.
+
 ## 0.11.0
 
 IntelliSense that helps people learning to program, in every language:

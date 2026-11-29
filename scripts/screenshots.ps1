@@ -135,6 +135,13 @@ $text = Report "23c-vb-parameter-info" @{ CF_OPEN = "$params;$params\Program.vb"
 if ($text -notmatch "PARAMINFO: Next\(minValue As Integer, \[maxValue As Integer\]\)") { $failed += "Parameter Info (VB, no server)"; Write-Host ($text -split "`n" | Select-String "PARAMINFO") }
 $text = Report "23d-error-explained" @{ CF_OPEN = "$sense;$sense\main.py"; CF_ACTIONS = "errors,dump"; CF_ACTION_GAP = "6"; CF_DELAY = "3" }
 if ($text -notmatch "main.py:9:.*\| ") { $failed += "No plain-language explanation for the Python error"; Write-Host ($text -split "`n" | Select-String "main.py:9") }
+if ($text -match "[\u0600-\u06FF]") { $failed += "Arabic showed without the language pack" }
+# The Arabic language pack: installed (a folder in the settings), the same error is explained in Arabic, right to left.
+$packed = Join-Path $work "settings-23e-error-explained-arabic\LanguagePacks\ar"
+New-Item -ItemType Directory -Force $packed | Out-Null
+Copy-Item (Join-Path $PSScriptRoot "..\languagepacks\ar\pack.json") $packed
+$text = Report "23e-error-explained-arabic" @{ CF_OPEN = "$sense;$sense\main.py"; CF_ACTIONS = "errors,dump"; CF_ACTION_GAP = "6"; CF_DELAY = "3" }
+if ($text -notmatch "main.py:9:.*\| .*[\u0600-\u06FF]") { $failed += "The Arabic pack didn't explain the Python error in Arabic"; Write-Host ($text -split "`n" | Select-String "main.py:9") }
 
 # Refactoring: Extract Method (VB.NET, no server), Rename without a server (C#) and with one (Jedi).
 $refactor = "$work\Refactor"

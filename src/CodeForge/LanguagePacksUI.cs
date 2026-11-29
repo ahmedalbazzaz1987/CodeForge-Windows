@@ -222,17 +222,21 @@ public static class LanguagePacksWindow
                     status.Text = "The pack couldn't be installed: " + error.Message;
                 }
             };
-            remove.Click += (_, _) =>
+            remove.Click += async (_, _) =>
             {
                 if (MessageBox.Show(window, $"Remove the {name} pack? The explanations go back to English.", "Language Packs",
                                     MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
                 try
                 {
+                    // Installed with its own setup: its uninstaller also takes it off Windows' Installed apps.
+                    var uninstaller = Path.Combine(Settings.Folder, "LanguagePacks", ".uninstall-" + id, "unins000.exe");
+                    if (File.Exists(uninstaller) && System.Diagnostics.Process.Start(uninstaller, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") is { } process)
+                        await process.WaitForExitAsync();
                     LanguagePack.Remove(Settings.Folder, id);
                     LanguagePackHost.Apply();
                     status.Text = $"The {name} pack was removed.";
                 }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                 {
                     status.Text = "The pack couldn't be removed: " + error.Message;
                 }
