@@ -108,7 +108,7 @@ jobs:
         run: |
           # A separate download, never part of Kryndev's own zip or setup. Its names don't end in -windows.zip or
           # -setup.exe, which the app's updater looks for.
-          $pack = Get-Content languagepacks/ar/pack.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $pack = Get-Content languagepacks/ar/pack.json -Raw -Encoding utf8 | ConvertFrom-Json -AsHashTable   # keys like *:string and *:String
           $version = $pack.version
           $zip = "Kryndev-ArabicPack-$version.zip"
           Compress-Archive -Path languagepacks/ar/pack.json, languagepacks/ar/README.txt -DestinationPath $zip
