@@ -34,8 +34,8 @@ jobs:
       - name: Debuggers for the native debugging checks
         shell: pwsh
         run: |
-          # Delve 1.24 still supports the runner's Go 1.24; newer releases need Go 1.25.
-          go install github.com/go-delve/delve/cmd/dlv@v1.24.2
+          # The newest Delve: the runner's Go moves on (1.26 now), and each Delve supports only the Go versions of its time.
+          go install github.com/go-delve/delve/cmd/dlv@latest
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed mingw-w64-ucrt-x86_64-gdb | Out-Null
 
       - name: Screenshots
