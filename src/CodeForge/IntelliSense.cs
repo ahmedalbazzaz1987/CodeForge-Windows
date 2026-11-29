@@ -857,7 +857,7 @@ public sealed class CompletionItem(CompletionEntry entry, string languageId, int
                 LearnerText.Fill(shownDocumentation, explanation);
             }
             else shownDocumentation.Text = explanation;
-            if (shownDocumentation.Text.Length == 0) shownDocumentation.Visibility = Visibility.Collapsed;
+            if (explanation.Length == 0) shownDocumentation.Visibility = Visibility.Collapsed;
             panel.Children.Add(shownDocumentation);
             if (entry.Documentation == null && resolvedDocumentation == null && !resolving && Resolve != null && entry.Raw != null)
             {
