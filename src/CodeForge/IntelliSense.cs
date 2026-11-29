@@ -382,10 +382,10 @@ public sealed class IntelliSense
         void FromProject()
         {
             if (request != signatureGeneration) return;
-            if (call == null) { CloseParameterInfo(); if (explicitly) Status("No parameter info here: put the caret inside a call's parentheses"); return; }
+            if (call == null) { CloseParameterInfo(); if (explicitly) Status(LearnerLabels.Text(LearnerLabels.NoParameterInfoHereId)); return; }
             var symbols = SymbolsFor(document) ?? SymbolParser.Symbols(text, document.Language.Id, document.Path);
             var signatures = ParameterInfo.Basic(text, call, document.Language, symbols);
-            if (signatures.Count == 0) { CloseParameterInfo(); if (explicitly) Status($"No parameter info for “{call.Name}”"); return; }
+            if (signatures.Count == 0) { CloseParameterInfo(); if (explicitly) Status(string.Format(LearnerLabels.Text(LearnerLabels.NoParameterInfoForId), call.Name)); return; }
             PresentSignatures(document, signatures, ParameterInfo.BestOverload(signatures, call.Argument), call.Argument, call.NameStart, call.OpenParen);
         }
         if (sessions.TryGetValue(document, out var session) && session.Client.SignatureTriggerCharacters != null)
@@ -879,7 +879,7 @@ public sealed class CompletionItem(CompletionEntry entry, string languageId, int
         if (resolvedDocumentation is { Length: > 0 } resolved) return Trim(resolved);
         if (entry.Documentation is { Length: > 0 } documentation) return Trim(documentation);
         if (entry.Kind == 14 || entry.Detail == "Keyword") return KeywordGuide.Explain(entry.Label, languageId);
-        if (IsSnippet) return "Snippet: press Tab to insert it, then Tab to move between the parts to fill in.\n\n" + Trim(SnippetTemplate.PlainText(entry.Snippet!));
+        if (IsSnippet) return LearnerLabels.Text(LearnerLabels.SnippetHintId) + "\n\n" + Trim(SnippetTemplate.PlainText(entry.Snippet!));
         if (entry.Kind is 2 or 3 && BuiltInFunctions.Explain(languageId, entry.Label) is { } builtIn) return builtIn;
         return null;
     }

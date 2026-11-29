@@ -162,10 +162,14 @@ public static class KeywordGuide
         var comparison = family == "vb" ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         bool Applies(string languages) => languages.Split(' ').Contains(family) || (family == "cpp" && languages.Split(' ').Contains("c"));
         var match = Entries.FirstOrDefault(e => e.Languages.Length > 0 && Applies(e.Languages) && string.Equals(e.Word, word, comparison));
-        if (match.Word != null) return match.Meaning;
         // CSS properties mean nothing as words of other languages.
-        if (family == "css") return null;
-        match = Entries.FirstOrDefault(e => e.Languages.Length == 0 && string.Equals(e.Word, word, comparison));
-        return match.Word != null ? match.Meaning : null;
+        if (match.Word == null && family != "css") match = Entries.FirstOrDefault(e => e.Languages.Length == 0 && string.Equals(e.Word, word, comparison));
+        return match.Word != null ? Explanations.Localize(PackSection.Keywords, IdOf(match.Languages, match.Word), match.Meaning) : null;
     }
+
+    /// <summary>An entry's stable id: its languages and word, like "*:void", "csharp:var" or "c,cpp,csharp,go:const".</summary>
+    private static string IdOf(string languages, string word) => (languages.Length == 0 ? "*" : languages.Replace(' ', ',')) + ":" + word;
+
+    /// <summary>Every entry with its stable id, in English (what a language pack translates).</summary>
+    public static IEnumerable<(string Id, string English)> All => Entries.Select(e => (IdOf(e.Languages, e.Word), e.Meaning));
 }

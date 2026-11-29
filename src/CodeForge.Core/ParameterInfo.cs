@@ -328,8 +328,11 @@ public static class BuiltInFunctions
         var language = languageId switch { "typescript" => "javascript", "c" or "cpp" => languageId, _ => languageId };
         var comparison = languageId == "vb" ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         return All.Where(f => (f.Language == language || (language == "cpp" && f.Language == "c")) && string.Equals(f.Name, name, comparison))
-            .Select(f => SignatureInfo.FromLabel(f.Label, f.Documentation));
+            .Select(f => SignatureInfo.FromLabel(f.Label, Explanations.Localize(PackSection.Functions, f.Language + ":" + f.Name, f.Documentation)));
     }
+
+    /// <summary>Every function's explanation with its stable id ("python:print"), in English (what a language pack translates).</summary>
+    public static IEnumerable<(string Id, string English)> AllExplanations => All.Select(f => (f.Language + ":" + f.Name, f.Documentation));
 
     /// <summary>What a built-in function does, for the completion list's explanation.</summary>
     public static string? Explain(string languageId, string name) => For(languageId, name).FirstOrDefault() is { } found
