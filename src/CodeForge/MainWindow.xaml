@@ -146,7 +146,7 @@
                                         <GridViewColumn Header="Description" Width="420">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding Message}" ToolTip="{Binding Explanation}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Message}" ToolTip="{Binding ExplanationTip}" TextTrimming="CharacterEllipsis"/>
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>

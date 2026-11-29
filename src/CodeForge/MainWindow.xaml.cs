@@ -315,6 +315,7 @@ public partial class MainWindow : Window
             Item("E_xecute Query", ExecuteQuery, "Ctrl+Shift+E", HasDocument),
             Line(),
             Item("Code _Snippets Manager…", () => SnippetsManager.Show(this, Current?.Language.Id, UpdateToolbox), "Ctrl+Alt+B"),
+            Item("_Language Packs…", () => LanguagePacksWindow.Show(this)),
             Item("_Options…", ShowOptions));
 
         Menu("_Window",
@@ -406,7 +407,7 @@ public partial class MainWindow : Window
         ErrorList.SelectionChanged += (_, _) =>
         {
             var explanation = (ErrorList.SelectedItem as ErrorRow)?.Explanation;
-            ErrorExplanation.Text = explanation != null ? "💡 " + explanation : "";
+            LearnerText.Show(ErrorExplanation, explanation != null ? "💡 " + explanation : "");
             ErrorExplanationBar.Visibility = explanation != null ? Visibility.Visible : Visibility.Collapsed;
         };
 

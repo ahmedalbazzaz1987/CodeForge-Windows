@@ -469,11 +469,7 @@ public sealed class IntelliSense
             if (request != hoverGeneration) return;
             var text = string.Join("\n\n", new[] { problem, info }.Where(t => !string.IsNullOrEmpty(t)));
             if (text.Length == 0) { if (atCaret) Status("No information here"); return; }
-            var content = new TextBlock
-            {
-                Text = text.Length > 1500 ? text[..1500] + "…" : text, TextWrapping = TextWrapping.Wrap, MaxWidth = 560,
-                FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12,
-            };
+            var content = LearnerText.Block(text.Length > 1500 ? text[..1500] + "…" : text, 560, 12, new FontFamily("Cascadia Mono, Consolas"));
             // A free-standing tooltip (not the editor's ToolTip property), so it never takes the next click.
             hoverTip = new ToolTip
             {
@@ -852,7 +848,15 @@ public sealed class CompletionItem(CompletionEntry entry, string languageId, int
                 Text = title, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
             });
-            shownDocumentation = new TextBlock { Text = Explanation() ?? "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), FontSize = 12 };
+            shownDocumentation = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), FontSize = 12 };
+            var explanation = Explanation() ?? "";
+            if (LearnerText.IsRightToLeft(explanation))
+            {
+                shownDocumentation.FlowDirection = FlowDirection.RightToLeft;
+                shownDocumentation.FontFamily = new FontFamily("Segoe UI");
+                LearnerText.Fill(shownDocumentation, explanation);
+            }
+            else shownDocumentation.Text = explanation;
             if (shownDocumentation.Text.Length == 0) shownDocumentation.Visibility = Visibility.Collapsed;
             panel.Children.Add(shownDocumentation);
             if (entry.Documentation == null && resolvedDocumentation == null && !resolving && Resolve != null && entry.Raw != null)
@@ -864,6 +868,9 @@ public sealed class CompletionItem(CompletionEntry entry, string languageId, int
                     resolvedDetail = fuller;
                     if (shownDocumentation is { } shown && documentation is { Length: > 0 })
                     {
+                        shown.FlowDirection = FlowDirection.LeftToRight;
+                        shown.ClearValue(TextBlock.FontFamilyProperty);
+                        shown.Inlines.Clear();
                         shown.Text = Trim(documentation);
                         shown.Visibility = Visibility.Visible;
                     }
@@ -1046,7 +1053,7 @@ public sealed class SignatureProvider : IOverloadProvider
                 var doc = Current.ParameterDocs is { } docs && Parameter < docs.Count ? docs[Parameter] : "";
                 if (doc.Length > 0) lines.Add(name + ": " + doc);
             }
-            return lines.Count == 0 ? "" : new TextBlock { Text = string.Join("\n\n", lines), TextWrapping = TextWrapping.Wrap, MaxWidth = 600, FontSize = 12 };
+            return lines.Count == 0 ? "" : LearnerText.Block(string.Join("\n\n", lines), 600);
         }
     }
 }

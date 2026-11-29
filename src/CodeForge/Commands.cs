@@ -26,6 +26,8 @@ public sealed record ErrorRow(Core.Diagnostic Diagnostic, string FullPath)
     public int Line => Diagnostic.Line;
     /// <summary>What the error means and how to fix it, in plain words (shown under the list for the selected error).</summary>
     public string? Explanation => Core.ErrorExplanations.Explain(Diagnostic.Message, Diagnostic.Code, Core.Languages.ForFile(FullPath).Id);
+    /// <summary>The explanation as the Description cell's tooltip, right to left when it's Arabic.</summary>
+    public object? ExplanationTip => Explanation is { } text ? LearnerText.Block(text, 480) : null;
 }
 
 /// <summary>A row in Find Results or the Task List.</summary>

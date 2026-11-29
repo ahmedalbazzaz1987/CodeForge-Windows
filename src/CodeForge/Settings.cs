@@ -12,6 +12,8 @@ public sealed class Settings
     public DateTime LastUpdateCheck { get; set; }
     public bool RestoreSession { get; set; } = true;
     public bool ShowCodeLens { get; set; } = true;
+    /// <summary>With a language pack installed: "pack" (its language), "both" (it, then English) or "english".</summary>
+    public string ExplanationLanguage { get; set; } = "pack";
     public string Configuration { get; set; } = "Debug";
     public string? Workspace { get; set; }
     public List<string> OpenFiles { get; set; } = [];

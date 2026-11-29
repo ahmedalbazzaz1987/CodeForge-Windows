@@ -115,6 +115,68 @@ public sealed class LanguagePack
 
     /// <summary>Where a pack with this id is installed under a settings folder.</summary>
     public static string FolderFor(string settingsFolder, string id) => Path.Combine(settingsFolder, "LanguagePacks", id);
+
+    /// <summary>
+    /// Installs a pack from its zip (or a bare pack.json): checks it first, so a damaged or too-new pack never replaces a
+    /// working one, then writes it to LanguagePacks\&lt;id&gt;. Throws InvalidDataException with the reason.
+    /// </summary>
+    public static LanguagePack Install(string file, string settingsFolder, string appVersion)
+    {
+        string json;
+        if (file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) json = File.ReadAllText(file);
+        else
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(file);
+            var entry = zip.Entries.FirstOrDefault(e => string.Equals(e.Name, FileName, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"The file has no {FileName}.");
+            using var reader = new StreamReader(entry.Open());
+            json = reader.ReadToEnd();
+        }
+        LanguagePack pack;
+        try { pack = Parse(json); }
+        catch (FormatException e) { throw new InvalidDataException(e.Message, e); }
+        if (pack.Id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-')) throw new InvalidDataException($"\"{pack.Id}\" isn't a pack id.");
+        if (System.Version.TryParse(pack.MinKryndev, out var needed) && System.Version.TryParse(appVersion, out var running) && running < needed)
+            throw new InvalidDataException($"The {pack.Name} pack needs Kryndev {pack.MinKryndev} or later.");
+        var folder = FolderFor(settingsFolder, pack.Id);
+        Directory.CreateDirectory(folder);
+        var temporary = Path.Combine(folder, FileName + ".new");
+        File.WriteAllText(temporary, json);
+        File.Move(temporary, Path.Combine(folder, FileName), overwrite: true);
+        return pack;
+    }
+
+    /// <summary>Removes an installed pack's folder; the explanations go back to English.</summary>
+    public static void Remove(string settingsFolder, string id)
+    {
+        var folder = FolderFor(settingsFolder, id);
+        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+    }
+}
+
+/// <summary>
+/// A language pack offered in a Kryndev release: Kryndev-&lt;Name&gt;Pack-&lt;version&gt;.zip with its .sha256. The names
+/// deliberately don't end in -windows.zip or -setup.exe, which the app's updater looks for.
+/// </summary>
+public sealed record PackDownload(string Name, AppVersion Version, string ZipUrl, string ChecksumUrl)
+{
+    public static IReadOnlyList<PackDownload> InRelease(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var urls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (document.RootElement.TryGetProperty("assets", out var assets))
+            foreach (var asset in assets.EnumerateArray())
+                if (asset.TryGetProperty("name", out var name) && asset.TryGetProperty("browser_download_url", out var url))
+                    urls[name.GetString() ?? ""] = url.GetString() ?? "";
+        var found = new List<PackDownload>();
+        foreach (var (file, url) in urls)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(file, @"^Kryndev-([A-Za-z]+)Pack-(\d+(?:\.\d+)*)\.zip$");
+            if (match.Success && urls.TryGetValue(file + ".sha256", out var checksum) && AppVersion.Parse(match.Groups[2].Value) is { } version)
+                found.Add(new PackDownload(match.Groups[1].Value, version, url, checksum));
+        }
+        return found;
+    }
 }
 
 /// <summary>

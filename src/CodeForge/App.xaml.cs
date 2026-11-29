@@ -13,6 +13,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
         PathVariable.Refresh();
         SnippetsManager.Load();
+        LanguagePackHost.Apply();
         // The form designer and Properties window use Windows Forms; give them the current Windows look.
         System.Windows.Forms.Application.EnableVisualStyles();
         System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);

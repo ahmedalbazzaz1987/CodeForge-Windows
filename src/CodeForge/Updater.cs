@@ -22,7 +22,7 @@ public static class Updater
         AppVersion.Parse(Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "0.0.0")
         ?? new AppVersion([0, 0, 0]);
 
-    private static readonly HttpClient Http = new() { DefaultRequestHeaders = { { "User-Agent", "CodeForge-Windows" } }, Timeout = TimeSpan.FromMinutes(5) };
+    internal static readonly HttpClient Http = new() { DefaultRequestHeaders = { { "User-Agent", "CodeForge-Windows" } }, Timeout = TimeSpan.FromMinutes(5) };
 
     public static async Task CheckAsync(Window owner, bool userInitiated)
     {
@@ -54,7 +54,7 @@ public static class Updater
     /// <summary>Installed with the setup program (it leaves its uninstaller next to CodeForge.exe), rather than unzipped.</summary>
     public static bool IsInstalled => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
 
-    private static async Task<string> DownloadVerified(string url, string checksumUrl, string file)
+    internal static async Task<string> DownloadVerified(string url, string checksumUrl, string file)
     {
         await File.WriteAllBytesAsync(file, await Http.GetByteArrayAsync(url));
         var expected = ReleaseInfo.ChecksumValue(await Http.GetStringAsync(checksumUrl))

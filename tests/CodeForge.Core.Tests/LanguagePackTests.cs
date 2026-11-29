@@ -140,3 +140,57 @@ public class ArabicPackTests
         Assert.False(Explanations.HasArabic(KeywordGuide.Explain("void", "csharp")!));
     }
 }
+
+public class LanguagePackInstallTests
+{
+    [Fact]
+    public void InstallsChecksAndRemoves()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "CFT_packinstall_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var json = """{ "id": "ar", "name": "العربية", "version": "1.0.0", "minKryndev": "0.12.0", "keywords": { "*:void": "لا قيمة" } }""";
+            var zip = Path.Combine(root, "Kryndev-ArabicPack-1.0.0.zip");
+            using (var archive = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(archive.CreateEntry("ar/pack.json").Open()))
+                writer.Write(json);
+            var settings = Path.Combine(root, "settings");
+            Assert.Throws<InvalidDataException>(() => LanguagePack.Install(zip, settings, "0.11.0"));
+            Assert.False(Directory.Exists(LanguagePack.FolderFor(settings, "ar")));
+            var pack = LanguagePack.Install(zip, settings, "0.12.0");
+            Assert.Equal("ar", pack.Id);
+            Assert.NotNull(LanguagePack.Load(LanguagePack.FolderFor(settings, "ar"), "0.12.0", out _));
+            var damaged = Path.Combine(root, "pack.json");
+            File.WriteAllText(damaged, "{ nope");
+            Assert.Throws<InvalidDataException>(() => LanguagePack.Install(damaged, settings, "0.12.0"));
+            // The damaged file didn't replace the working pack.
+            Assert.NotNull(LanguagePack.Load(LanguagePack.FolderFor(settings, "ar"), "0.12.0", out _));
+            LanguagePack.Remove(settings, "ar");
+            Assert.Empty(LanguagePack.InstalledFolders(settings));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FindsPacksInARelease()
+    {
+        var json = """
+            { "tag_name": "v0.12.0", "assets": [
+              { "name": "Kryndev-0.12.0-windows.zip", "browser_download_url": "https://x/w.zip" },
+              { "name": "Kryndev-ArabicPack-1.0.0.zip", "browser_download_url": "https://x/a.zip" },
+              { "name": "Kryndev-ArabicPack-1.0.0.zip.sha256", "browser_download_url": "https://x/a.sha" },
+              { "name": "Kryndev-FrenchPack-1.0.0.zip", "browser_download_url": "https://x/f.zip" } ] }
+            """;
+        var packs = PackDownload.InRelease(json);
+        Assert.Single(packs);
+        Assert.Equal("Arabic", packs[0].Name);
+        Assert.Equal("1.0.0", packs[0].Version.ToString());
+        Assert.Equal("https://x/a.sha", packs[0].ChecksumUrl);
+        // The app's own updater still finds only its zip.
+        Assert.Equal("https://x/w.zip", ReleaseInfo.Parse(json.Replace("\"v0.12.0\"", "\"v0.12.0\"").Replace("]", ", { \"name\": \"Kryndev-0.12.0-windows.zip.sha256\", \"browser_download_url\": \"https://x/w.sha\" } ]"))!.ZipUrl);
+    }
+}
