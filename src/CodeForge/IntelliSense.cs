@@ -423,6 +423,7 @@ public sealed class IntelliSense
             Foreground = (Brush)Application.Current.Resources["TextBrush"],
             BorderBrush = (Brush)Application.Current.Resources["BorderBrush"],
             MaxWidth = 640,
+            MaxHeight = 420,
         };
         window.Closed += (_, _) => { if (insight == window) { insight = null; insightParen = -1; } };
         insight = window;
@@ -1045,13 +1046,13 @@ public sealed class SignatureProvider : IOverloadProvider
         {
             if (signatures.Count == 0) return "";
             var lines = new List<string>();
-            if (Current.Documentation.Length > 0) lines.Add(Current.Documentation.Length > 600 ? Current.Documentation[..600] + "…" : Current.Documentation);
+            if (!string.IsNullOrWhiteSpace(Current.Documentation)) lines.Add(Current.Documentation.Length > 600 ? Current.Documentation[..600] + "…" : Current.Documentation);
             if (Parameter >= 0)
             {
                 var (start, length) = Current.Parameters[Parameter];
                 var name = Current.Label.Substring(start, length);
                 var doc = Current.ParameterDocs is { } docs && Parameter < docs.Count ? docs[Parameter] : "";
-                if (doc.Length > 0) lines.Add(name + ": " + doc);
+                if (!string.IsNullOrWhiteSpace(doc)) lines.Add(name + ": " + doc);
             }
             return lines.Count == 0 ? "" : LearnerText.Block(string.Join("\n\n", lines), 600);
         }

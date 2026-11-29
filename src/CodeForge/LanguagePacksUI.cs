@@ -15,6 +15,9 @@ namespace CodeForge;
 /// </summary>
 public static class LanguagePackHost
 {
+    /// <summary>Raised when a pack is installed or removed or the explanation language changes, to refresh what's shown.</summary>
+    public static event Action? Changed;
+
     /// <summary>The packs Kryndev knows how to offer for download: id, English name, release asset name.</summary>
     public static readonly (string Id, string Name, string Asset)[] Known = [("ar", "Arabic (العربية)", "Arabic")];
 
@@ -33,11 +36,17 @@ public static class LanguagePackHost
                     "both" => ExplanationLanguage.Both,
                     _ => ExplanationLanguage.Pack,
                 };
+                Changed?.Invoke();
                 return;
             }
             Log(problem);
         }
+        Changed?.Invoke();
     }
+
+    /// <summary>A pack's name for English text, like "Arabic (العربية)", ending with a left-to-right mark so the text after it stays in order.</summary>
+    public static string DisplayName(string id, string fallback) =>
+        (Known.FirstOrDefault(k => k.Id == id).Name ?? fallback) + "\u200E";
 
     public static LanguagePack? Installed(string id) =>
         LanguagePack.Load(LanguagePack.FolderFor(Settings.Folder, id), Updater.CurrentVersion.ToString(), out _);
@@ -95,7 +104,10 @@ public static class LearnerText
         return panel;
     }
 
-    /// <summary>Fills a right-to-left paragraph, with each run of code as its own left-to-right run in the code font.</summary>
+    /// <summary>
+    /// Fills a right-to-left paragraph, with each run of code as its own left-to-right run in the code font. The code is
+    /// embedded left to right (LRE…PDF) so a sign or bracket next to it stays where it belongs: "-7 (بلا" not "( 7-بلا".
+    /// </summary>
     public static void Fill(TextBlock block, string paragraph)
     {
         var last = 0;
@@ -104,7 +116,7 @@ public static class LearnerText
             // Lone punctuation between Arabic words (a colon, a full stop) stays ordinary text.
             if (!code.Value.Any(char.IsAsciiLetterOrDigit)) continue;
             if (code.Index > last) block.Inlines.Add(new Run(paragraph[last..code.Index]));
-            block.Inlines.Add(new Run(code.Value) { FontFamily = CodeFont, FlowDirection = FlowDirection.LeftToRight });
+            block.Inlines.Add(new Run("\u202A" + code.Value + "\u202C") { FontFamily = CodeFont });
             last = code.Index + code.Length;
         }
         if (last < paragraph.Length) block.Inlines.Add(new Run(paragraph[last..]));
@@ -119,8 +131,15 @@ public static class LearnerText
         block.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         if (rightToLeft)
         {
+            // "Arabic, then English": each paragraph on its own line.
             block.FontFamily = ArabicFont;
-            Fill(block, text.Replace('\n', ' '));
+            var paragraphs = text.Split("\n\n");
+            for (var i = 0; i < paragraphs.Length; i++)
+            {
+                if (i > 0) block.Inlines.Add(new LineBreak());
+                if (IsRightToLeft(paragraphs[i])) Fill(block, paragraphs[i].Replace('\n', ' '));
+                else block.Inlines.Add(new Run("\u202A" + paragraphs[i].Replace('\n', ' ') + "\u202C"));
+            }
         }
         else
         {
@@ -135,7 +154,7 @@ public static class LanguagePacksWindow
 {
     public static void Show(MainWindow owner)
     {
-        var window = DialogKit.Make(owner, "Language Packs", 540, 300);
+        var window = DialogKit.Make(owner, "Language Packs", 600, 300);
         window.SizeToContent = SizeToContent.Height;
         var panel = new StackPanel { Margin = new Thickness(18) };
         var intro = new TextBlock
@@ -148,8 +167,9 @@ public static class LanguagePacksWindow
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
         status.SetResourceReference(TextBlock.ForegroundProperty, "SubtleTextBrush");
 
-        foreach (var (id, name, asset) in LanguagePackHost.Known)
+        foreach (var (id, _, asset) in LanguagePackHost.Known)
         {
+            var name = LanguagePackHost.DisplayName(id, id);
             var row = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(buttons, Dock.Right);
@@ -160,7 +180,7 @@ public static class LanguagePacksWindow
             buttons.Children.Add(fromFile);
             buttons.Children.Add(remove);
             row.Children.Add(buttons);
-            var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+            var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             row.Children.Add(label);
             panel.Children.Add(row);
 
@@ -177,7 +197,7 @@ public static class LanguagePacksWindow
                 if (Settings.Current.ExplanationLanguage == "english" && how == "installed") Settings.Current.ExplanationLanguage = "pack";
                 Settings.Current.Save();
                 LanguagePackHost.Apply();
-                status.Text = $"The {pack.Name} pack {pack.Version} is {how}. Change how explanations show in Tools ▸ Options.";
+                status.Text = $"The {name} pack {pack.Version} is {how}. Change how explanations show in Tools ▸ Options.";
                 Refresh();
             }
 
@@ -193,7 +213,7 @@ public static class LanguagePacksWindow
                     var current = LanguagePackHost.Installed(id);
                     if (current != null && AppVersion.Parse(current.Version) is { } have && !(offer.Version > have))
                     {
-                        status.Text = $"The {current.Name} pack {current.Version} is the latest.";
+                        status.Text = $"The {name} pack {current.Version} is the latest.";
                         return;
                     }
                     var work = Path.Combine(Path.GetTempPath(), "Kryndev-pack-" + id);

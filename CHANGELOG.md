@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.1
+
+- Arabic explanations: a sign or bracket next to code stays in its place ("-7 (بلا…" no longer shows as "( 7-بلا…").
+- The Error List's explanation bar updates as soon as a pack is installed or removed or the explanation language changes,
+  and shows "Arabic, then English" on two lines.
+- The Language Packs window and Options name the pack "Arabic (العربية)" without mixing up the text after it.
+- Parameter Info with clangd no longer opens as a tall empty box: blank documentation is trimmed, and the box has a
+  maximum height.
+
 ## 0.12.0
 
 - **Language packs** (Tools ▸ Language Packs): an optional download that translates the explanations for learners —

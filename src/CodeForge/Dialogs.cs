@@ -226,7 +226,9 @@ public static class OptionsWindow
         var session = new CheckBox { Content = "Reopen the last folder and files at startup", IsChecked = settings.RestoreSession };
         // Only with a language pack installed: which language the learner explanations are in.
         string[] languageValues = ["pack", "both", "english"];
-        string[] languageNames = Explanations.Pack is { } pack ? new[] { pack.Name, $"{pack.Name}, then English", "English" } : [];
+        string[] languageNames = Explanations.Pack is { } pack
+            ? new[] { LanguagePackHost.DisplayName(pack.Id, pack.Name), LanguagePackHost.DisplayName(pack.Id, pack.Name) + ", then English", "English" }
+            : [];
         var explanations = new ComboBox { ItemsSource = languageNames, SelectedIndex = Math.Max(Array.IndexOf(languageValues, settings.ExplanationLanguage), 0) };
         var panel = new StackPanel { Margin = new Thickness(18) };
         TextBlock Label(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) };

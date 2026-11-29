@@ -194,3 +194,13 @@ public class LanguagePackInstallTests
         Assert.Equal("https://x/w.zip", ReleaseInfo.Parse(json.Replace("\"v0.12.0\"", "\"v0.12.0\"").Replace("]", ", { \"name\": \"Kryndev-0.12.0-windows.zip.sha256\", \"browser_download_url\": \"https://x/w.sha\" } ]"))!.ZipUrl);
     }
 }
+
+public class SignatureDocumentationTests
+{
+    [Fact]
+    public void TidiesBlankDocumentation()
+    {
+        Assert.Equal("", ParameterInfo.Tidy("\n\n  \n\t\n"));
+        Assert.Equal("Writes text.\n\nReturns a count.", ParameterInfo.Tidy("\r\n Writes text.\r\n\r\n\r\n  \r\nReturns a count.\n\n"));
+    }
+}

@@ -229,12 +229,19 @@ public static class ParameterInfo
         return (signatures, active, parameterIndex);
     }
 
-    private static string Documentation(JsonNode? node) => node switch
+    private static string Documentation(JsonNode? node) => Tidy(node switch
     {
         JsonObject markup => HoverText.Plain(Text(markup["value"]) ?? ""),
         JsonValue value => HoverText.Plain(Text(value) ?? ""),
         _ => "",
-    };
+    });
+
+    /// <summary>
+    /// Some servers (clangd on C headers) send documentation that is mostly blank lines, which made Parameter Info a
+    /// tall empty box: trim it and keep at most one blank line between paragraphs.
+    /// </summary>
+    public static string Tidy(string documentation) =>
+        System.Text.RegularExpressions.Regex.Replace(documentation.Replace("\r\n", "\n").Trim(), @"\n[ \t]*(\n[ \t]*)+", "\n\n");
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 

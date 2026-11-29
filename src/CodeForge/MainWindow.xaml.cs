@@ -404,12 +404,15 @@ public partial class MainWindow : Window
             if (ErrorList.SelectedItem is ErrorRow row) OpenPath(row.FullPath, row.Diagnostic.Line, row.Diagnostic.Column);
         };
         // The selected error, explained in plain words under the list.
-        ErrorList.SelectionChanged += (_, _) =>
+        void ExplainSelectedError()
         {
             var explanation = (ErrorList.SelectedItem as ErrorRow)?.Explanation;
             LearnerText.Show(ErrorExplanation, explanation != null ? "💡 " + explanation : "");
             ErrorExplanationBar.Visibility = explanation != null ? Visibility.Visible : Visibility.Collapsed;
-        };
+        }
+        ErrorList.SelectionChanged += (_, _) => ExplainSelectedError();
+        // A language pack installed or removed, or another explanation language: show the selected error's anew.
+        LanguagePackHost.Changed += ExplainSelectedError;
 
         ExplorerOpenFolder.Click += (_, _) => OpenFolder();
         ExplorerRefresh.Click += (_, _) => ReloadExplorer();
