@@ -204,3 +204,41 @@ public class SignatureDocumentationTests
         Assert.Equal("Writes text.\n\nReturns a count.", ParameterInfo.Tidy("\r\n Writes text.\r\n\r\n\r\n  \r\nReturns a count.\n\n"));
     }
 }
+
+public class ItemTemplateChoiceTests
+{
+    [Fact]
+    public void TheTypedExtensionPicksTheTemplate()
+    {
+        var vbClass = ItemTemplates.All.First(t => t.Group == "VB.NET" && t.Name == "Class");
+        var chosen = ItemTemplates.Matching(vbClass, "Shop.cs");
+        Assert.Equal("C#", chosen.Group);
+        Assert.Equal("Class", chosen.Name);
+        Assert.Equal(vbClass, ItemTemplates.Matching(vbClass, "Shop.vb"));
+        Assert.Equal("Markdown File", ItemTemplates.Matching(vbClass, "notes.md").Name);
+        Assert.Equal(vbClass, ItemTemplates.Matching(vbClass, "data.xyz"));
+    }
+
+    [Fact]
+    public void OpensOnTheProjectsKindOfFile()
+    {
+        Assert.Equal("ASP.NET", ItemTemplates.PreferredGroup(".cshtml", ["Shop.csproj"]));
+        Assert.Equal("C#", ItemTemplates.PreferredGroup(null, ["Program.cs", "Shop.csproj"]));
+        Assert.Equal("VB.NET", ItemTemplates.PreferredGroup("", ["App.vbproj"]));
+        Assert.Null(ItemTemplates.PreferredGroup(".txt", ["notes.txt"]));
+    }
+
+    [Fact]
+    public void RazorPagesComeWithTheirPageModelInTheFoldersNamespace()
+    {
+        Assert.Equal("Shop.Pages.AdminArea", ItemTemplates.Namespace("Shop", "Pages\\Admin Area"));
+        Assert.Equal("Shop", ItemTemplates.Namespace("Shop", "."));
+        var page = ItemTemplates.All.First(t => t.Name == "Razor Page");
+        var files = ItemTemplates.Files(page, "Product.cshtml", "Shop.Pages");
+        Assert.Equal(["Product.cshtml", "Product.cshtml.cs"], files.Select(f => f.FileName).ToList());
+        Assert.StartsWith("@page\r\n@model ProductModel", files[0].Contents);
+        Assert.Contains("namespace Shop.Pages;", files[1].Contents);
+        Assert.Contains("public class ProductModel : PageModel", files[1].Contents);
+        Assert.Single(ItemTemplates.Files(ItemTemplates.All.First(t => t.Name == "Razor View (partial)"), "_Card.cshtml", "Shop.Pages"));
+    }
+}

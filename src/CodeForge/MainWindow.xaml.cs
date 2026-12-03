@@ -2085,10 +2085,16 @@ public partial class MainWindow : Window
     {
         var folder = SelectedFolder() ?? workspace;
         if (folder == null) return;
-        var preferred = Current?.Language.Id switch { "csharp" => "C#", "vb" => "VB.NET", "python" => "Python", "fsharp" => "F#", _ => null };
+        var root = workspace ?? folder;
+        var projectFiles = Directory.Exists(root) ? Directory.GetFiles(root).Select(Path.GetFileName).OfType<string>() : [];
+        var preferred = ItemTemplates.PreferredGroup(Path.GetExtension(Current?.Path), projectFiles);
         if (AddNewItemWindow.Ask(this, preferred) is not { } choice) return;
         var fileName = ItemTemplates.FileName(choice.Name, choice.Template);
-        var files = ItemTemplates.Files(choice.Template, fileName, ProjectTemplates.Identifier(Path.GetFileName(workspace ?? folder)));
+        // The extension typed wins: "Shop.cs" is a C# file whichever template is selected.
+        var template = ItemTemplates.Matching(choice.Template, fileName);
+        var relative = Path.GetRelativePath(root, folder);
+        var itemNamespace = ItemTemplates.Namespace(ProjectTemplates.Identifier(Path.GetFileName(root)), relative.StartsWith("..") ? "" : relative);
+        var files = ItemTemplates.Files(template, fileName, itemNamespace);
         if (files.FirstOrDefault(f => File.Exists(Path.Combine(folder, f.FileName))) is { FileName: not null } existing)
         {
             ShowError($"“{existing.FileName}” already exists", "Choose a different name.");

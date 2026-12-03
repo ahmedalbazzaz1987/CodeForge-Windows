@@ -68,7 +68,12 @@ public static class ItemTemplates
         new("Windows Form", "C#", "cs", "Form2",
             "namespace {{namespace}};\n\npublic partial class {{name}} : Form\n{\n    public {{name}}()\n    {\n        InitializeComponent();\n    }\n}\n",
             (".Designer.cs", CsFormDesigner)),
-        new("Razor Page", "ASP.NET", "cshtml", "Page1", "@page\n\n<h1>{{name}}</h1>\n"),
+        // Like Visual Studio: the page and its PageModel class in Page1.cshtml.cs.
+        new("Razor Page", "ASP.NET", "cshtml", "Page1",
+            "@page\n@model {{name}}Model\n@{\n    ViewData[\"Title\"] = \"{{name}}\";\n}\n\n<h1>{{name}}</h1>\n",
+            (".cshtml.cs", "using Microsoft.AspNetCore.Mvc;\nusing Microsoft.AspNetCore.Mvc.RazorPages;\n\nnamespace {{namespace}};\n\npublic class {{name}}Model : PageModel\n{\n    public void OnGet()\n    {\n    }\n}\n")),
+        new("Razor View (partial)", "ASP.NET", "cshtml", "_Partial1",
+            "@* A partial view: show it inside a page with the <partial> tag. *@\n<div>\n</div>\n"),
         new("Razor Component", "ASP.NET", "razor", "Component1", "<h3>{{name}}</h3>\n\n@code {\n}\n"),
         new("HTML Page", "Web", "html", "page1",
             "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>{{name}}</title>\n</head>\n<body>\n\n</body>\n</html>\n"),
@@ -93,6 +98,41 @@ public static class ItemTemplates
         var baseName = name.Length == 0 ? template.DefaultName : name;
         return Path.HasExtension(baseName) ? baseName : baseName + "." + template.Extension;
     }
+
+    /// <summary>
+    /// The template that fits the name typed: "Shop.cs" with "Class (.vb)" selected is a C# class, not a VB one. The
+    /// same template name in the typed extension first, then any template for that extension.
+    /// </summary>
+    public static ItemTemplate Matching(ItemTemplate template, string fileName)
+    {
+        var typed = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
+        if (typed.Length == 0 || typed == template.Extension) return template;
+        return All.FirstOrDefault(t => t.Extension == typed && t.Name == template.Name)
+            ?? All.FirstOrDefault(t => t.Extension == typed)
+            ?? template;
+    }
+
+    /// <summary>The group to open on: the open file's kind, else the project's language from its project file.</summary>
+    public static string? PreferredGroup(string? openFileExtension, IEnumerable<string> projectFiles)
+    {
+        switch (openFileExtension?.TrimStart('.').ToLowerInvariant())
+        {
+            case "cshtml" or "razor": return "ASP.NET";
+            case "vb": return "VB.NET";
+            case "cs": return "C#";
+            case "py": return "Python";
+            case "fs": return "F#";
+        }
+        var files = projectFiles.Select(f => f.ToLowerInvariant()).ToList();
+        if (files.Any(f => f.EndsWith(".vbproj"))) return "VB.NET";
+        if (files.Any(f => f.EndsWith(".csproj"))) return "C#";
+        return null;
+    }
+
+    /// <summary>The namespace for a new file, like Visual Studio: the root namespace plus its folders (Pages → Shop.Pages).</summary>
+    public static string Namespace(string root, string relativeFolder) =>
+        string.Join(".", new[] { root }.Concat(relativeFolder.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => part != ".").Select(ProjectTemplates.Identifier)));
 
     /// <summary>The files to write, Windows line endings: the item and its companion, if any.</summary>
     public static List<(string FileName, string Contents)> Files(ItemTemplate template, string fileName, string projectNamespace)

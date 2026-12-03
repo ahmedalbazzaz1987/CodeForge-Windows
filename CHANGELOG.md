@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.3
+
+Fixes found by building a whole ASP.NET Core shopping site in Kryndev:
+
+- Add New Item makes the file the name says: "Shop.cs" is a C# class even when "Class (.vb)" is selected.
+- Add New Item opens on the project's own kind of file: ASP.NET items while a Razor page is open, C# or VB.NET from
+  the project file otherwise (it opened on VB.NET in every project before).
+- A new Razor Page comes with its PageModel class in Page1.cshtml.cs, like Visual Studio, and there is a "Razor View
+  (partial)" template for partials like _ProductCard.cshtml.
+- New C# files get their folder's namespace (Shop.Pages for a file in Pages), like Visual Studio.
+
 ## 0.12.2
 
 - Parameter Info (Ctrl+Shift+Space) fits its text again instead of opening as a tall box: the window now sizes itself to
