@@ -18,6 +18,9 @@ public class GitTests
         Assert.Equal(("new.cs", "old.cs"), (status.Changes[2].Path, status.Changes[2].OriginalPath));
         Assert.Equal(("my file.txt", "U"), (status.Changes[3].Path, status.Changes[3].Letter));
         Assert.Equal("!", status.Changes[4].Letter);
+        // A conflicted file can't be committed until resolved, so it isn't "staged".
+        Assert.True(status.Changes[4].IsConflicted);
+        Assert.False(status.Changes[4].IsStaged);
         var fresh = GitStatus.Parse("## No commits yet on main\n?? a.py\n");
         Assert.Equal("main", fresh.Branch);
         Assert.Null(fresh.Upstream);

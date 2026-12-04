@@ -169,9 +169,15 @@ public sealed class GitPanel : DockPanel
         StatusChanged(status);
         list.Items.Clear();
         if (status == null) return;
+        var conflicts = status.Changes.Where(c => c.IsConflicted).ToList();
         var staged = status.Changes.Where(c => c.IsStaged).ToList();
-        var unstaged = status.Changes.Where(c => !c.IsStaged || c.Unstaged != ' ')
+        var unstaged = status.Changes.Where(c => !c.IsConflicted && (!c.IsStaged || c.Unstaged != ' '))
             .Select(c => c with { Staged = c.IsUntracked ? '?' : ' ', Unstaged = c.IsUntracked ? '?' : c.Unstaged }).ToList();
+        if (conflicts.Count > 0)
+        {
+            list.Items.Add(Header($"Merge Changes ({conflicts.Count})"));
+            foreach (var change in conflicts) list.Items.Add(Row(change));
+        }
         if (staged.Count > 0)
         {
             list.Items.Add(Header($"Staged Changes ({staged.Count})"));
@@ -206,7 +212,8 @@ public sealed class GitPanel : DockPanel
         row.Children.Add(letter);
         var toggle = new Button
         {
-            Content = change.IsStaged ? "" : "", ToolTip = change.IsStaged ? "Unstage" : "Stage",
+            Content = change.IsConflicted ? "\uE73E" : change.IsStaged ? "" : "",
+            ToolTip = change.IsConflicted ? "Mark Resolved" : change.IsStaged ? "Unstage" : "Stage",
             FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Padding = new Thickness(5, 2, 5, 2),
             MinWidth = 0, MinHeight = 0, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
         };
@@ -280,6 +287,11 @@ public sealed class GitPanel : DockPanel
             return;
         }
         if (Current == null || Current.Changes.Count == 0) { Status("Nothing to commit"); return; }
+        if (Current.Changes.Any(c => c.IsConflicted))
+        {
+            Status("Resolve the merge conflicts first: remove the conflict markers, then click Mark Resolved (✓)");
+            return;
+        }
         void Done() => Git(["commit", "-m", text], $"Committed: {text.Split('\n')[0]}", () => message.Clear());
         if (Current.Changes.Any(c => c.IsStaged)) Done();
         else Git(["add", "-A"], then: Done);

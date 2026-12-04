@@ -8,7 +8,8 @@ namespace CodeForge.Core;
 /// <param name="Unstaged">Work-tree status letter.</param>
 public sealed record GitChange(char Staged, char Unstaged, string Path, string? OriginalPath = null)
 {
-    public bool IsStaged => Staged != ' ' && Staged != '?';
+    /// <summary>A conflicted file ("UU", "AA"…) isn't staged: it waits in Merge Changes until resolved.</summary>
+    public bool IsStaged => Staged != ' ' && Staged != '?' && !IsConflicted;
     public bool IsUntracked => Staged == '?';
     public bool IsConflicted => Staged == 'U' || Unstaged == 'U' || (Staged == 'A' && Unstaged == 'A') || (Staged == 'D' && Unstaged == 'D');
 
