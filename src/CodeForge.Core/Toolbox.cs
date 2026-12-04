@@ -33,6 +33,14 @@ public static class ToolboxCatalog
         "java" => [Java],
         "go" => [Go],
         "rust" => [Rust],
+        "php" => [Php, Laravel],
+        "sql" => [Sql],
+        "fsharp" => [FSharp],
+        "objc" => [ObjectiveC, C],
+        "kotlin" => [Kotlin],
+        "ruby" => [Ruby],
+        "shell" => [Shell],
+        "lua" => [Lua],
         _ => [],
     };
 
@@ -114,6 +122,106 @@ public static class ToolboxCatalog
         new("Try…Catch", "", "Try\n    $0\nCatch ex As Exception\n    MessageBox.Show(ex.Message)\nEnd Try"),
         new("MessageBox.Show", "", "MessageBox.Show(\"$0\")"),
         new("Console.WriteLine", "", "Console.WriteLine($0)"),
+    ]);
+
+    static readonly ToolboxGroup Php = new("PHP Snippets",
+    [
+        new("<?php", "", "<?php\n\ndeclare(strict_types=1);\n\n$0"),
+        new("Function", "", "function $0name(): void\n{\n}"),
+        new("Class", "", "final class $0Name\n{\n    public function __construct()\n    {\n    }\n}"),
+        new("if", "", "if ($0condition) {\n}"),
+        new("foreach", "", "foreach ($0items as $item) {\n}"),
+        new("try…catch", "", "try {\n    $0\n} catch (\\Throwable $error) {\n    echo $error->getMessage();\n}"),
+        new("echo", "", "echo \"$0\\n\";"),
+        new("PDO query", "", "$pdo = new PDO('sqlite:$0database.db');\n$statement = $pdo->prepare('SELECT * FROM items WHERE id = ?');\n$statement->execute([$id]);\n$rows = $statement->fetchAll(PDO::FETCH_ASSOC);"),
+    ]);
+
+    static readonly ToolboxGroup Laravel = new("Laravel",
+    [
+        new("Route", "", "Route::get('/$0path', function () {\n    return view('welcome');\n});"),
+        new("Controller", "", "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\n\nclass $0NameController extends Controller\n{\n    public function index(Request $request)\n    {\n        return view('index');\n    }\n}"),
+        new("Model", "", "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass $0Name extends Model\n{\n    protected $fillable = ['name'];\n}"),
+        new("Migration column", "", "$table->string('$0name');"),
+        new("Blade @foreach", "", "@foreach ($items as $item)\n    $0\n@endforeach"),
+        new("Blade @if", "", "@if ($0condition)\n@endif"),
+    ]);
+
+    static readonly ToolboxGroup Sql = new("SQL Snippets",
+    [
+        new("SELECT", "", "SELECT $0*\nFROM table_name\nWHERE condition;"),
+        new("INSERT", "", "INSERT INTO $0table_name (column1, column2)\nVALUES (value1, value2);"),
+        new("UPDATE", "", "UPDATE $0table_name\nSET column1 = value1\nWHERE condition;"),
+        new("DELETE", "", "DELETE FROM $0table_name\nWHERE condition;"),
+        new("CREATE TABLE", "", "CREATE TABLE $0table_name (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL\n);"),
+        new("JOIN", "", "SELECT a.*, b.*\nFROM $0table_a a\nJOIN table_b b ON b.a_id = a.id;"),
+        new("GROUP BY", "", "SELECT column1, COUNT(*)\nFROM $0table_name\nGROUP BY column1\nORDER BY COUNT(*) DESC;"),
+        new("Transaction", "", "BEGIN TRANSACTION;\n$0\nCOMMIT;"),
+    ]);
+
+    static readonly ToolboxGroup FSharp = new("F# Snippets",
+    [
+        new("EntryPoint", "", "[<EntryPoint>]\nlet main argv =\n    $0\n    0"),
+        new("Function", "", "let $0name x =\n    x"),
+        new("Record", "", "type $0Name = { Id: int; Name: string }"),
+        new("Union", "", "type $0Shape =\n    | Circle of radius: float\n    | Square of side: float"),
+        new("match", "", "match $0value with\n| Some x -> x\n| None -> 0"),
+        new("for loop", "", "for item in $0items do\n    printfn \"%A\" item"),
+        new("try…with", "", "try\n    $0\nwith ex ->\n    printfn \"%s\" ex.Message"),
+        new("printfn", "", "printfn \"$0%s\" value"),
+    ]);
+
+    static readonly ToolboxGroup ObjectiveC = new("Objective-C Snippets",
+    [
+        new("main", "", "#import <Foundation/Foundation.h>\n\nint main(int argc, const char *argv[]) {\n    @autoreleasepool {\n        $0\n    }\n    return 0;\n}"),
+        new("@interface", "", "@interface $0Name : NSObject\n@property (nonatomic, copy) NSString *title;\n@end\n\n@implementation Name\n@end"),
+        new("Method", "", "- (void)$0methodName {\n}"),
+        new("if", "", "if ($0condition) {\n}"),
+        new("for…in", "", "for (id item in $0items) {\n}"),
+        new("@try", "", "@try {\n    $0\n} @catch (NSException *exception) {\n    NSLog(@\"%@\", exception.reason);\n}"),
+        new("NSLog", "", "NSLog(@\"$0%@\", value);"),
+        new("NSArray", "", "NSArray<NSString *> *items = @[$0@\"one\", @\"two\"];"),
+    ]);
+
+    static readonly ToolboxGroup Kotlin = new("Kotlin Snippets",
+    [
+        new("main", "", "fun main() {\n    $0\n}"),
+        new("Function", "", "fun $0name() {\n}"),
+        new("Data class", "", "data class $0Name(val id: Int, val name: String)"),
+        new("when", "", "when ($0value) {\n    1 -> println(\"one\")\n    else -> println(\"other\")\n}"),
+        new("for", "", "for (item in $0items) {\n}"),
+        new("try…catch", "", "try {\n    $0\n} catch (e: Exception) {\n    println(e.message)\n}"),
+        new("println", "", "println(\"$0\")"),
+    ]);
+
+    static readonly ToolboxGroup Ruby = new("Ruby Snippets",
+    [
+        new("def", "", "def $0name\nend"),
+        new("class", "", "class $0Name\n  def initialize\n  end\nend"),
+        new("if", "", "if $0condition\nend"),
+        new("each", "", "$0items.each do |item|\nend"),
+        new("begin…rescue", "", "begin\n  $0\nrescue StandardError => e\n  puts e.message\nend"),
+        new("puts", "", "puts \"$0\""),
+    ]);
+
+    static readonly ToolboxGroup Shell = new("Shell Snippets",
+    [
+        new("Script", "", "#!/bin/sh\nset -eu\n\n$0"),
+        new("Function", "", "$0name() {\n}"),
+        new("if", "", "if [ $0condition ]; then\nfi"),
+        new("for", "", "for item in $0items; do\n    echo \"$item\"\ndone"),
+        new("while read", "", "while IFS= read -r line; do\n    $0\ndone < file.txt"),
+        new("case", "", "case \"$0value\" in\n    start) ;;\n    *) ;;\nesac"),
+        new("echo", "", "echo \"$0\""),
+    ]);
+
+    static readonly ToolboxGroup Lua = new("Lua Snippets",
+    [
+        new("function", "", "local function $0name()\nend"),
+        new("table", "", "local $0items = {}"),
+        new("if", "", "if $0condition then\nend"),
+        new("for ipairs", "", "for i, item in ipairs($0items) do\nend"),
+        new("pcall", "", "local ok, err = pcall(function()\n    $0\nend)\nif not ok then print(err) end"),
+        new("print", "", "print($0)"),
     ]);
 
     static readonly ToolboxGroup Python = new("Python Snippets",

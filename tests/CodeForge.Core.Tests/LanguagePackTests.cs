@@ -312,3 +312,17 @@ public class MySqlEncodingTests
         Assert.Contains("--default-character-set=utf8mb4", command.Arguments);
     }
 }
+
+public class ToolboxCoverageTests
+{
+    /// <summary>Every language you write programs in has a Toolbox; a PHP variable is not a snippet field.</summary>
+    [Fact]
+    public void ProgrammingLanguagesHaveToolboxItems()
+    {
+        foreach (var language in new[] { "php", "sql", "fsharp", "objc", "kotlin", "ruby", "shell", "lua" })
+            Assert.NotEmpty(ToolboxCatalog.Groups(language));
+        Assert.Equal(["PHP Snippets", "Laravel"], ToolboxCatalog.Groups("php").Select(g => g.Name));
+        var foreachItem = ToolboxCatalog.Groups("php")[0].Items.First(i => i.Name == "foreach");
+        Assert.Contains("as $item", foreachItem.Expanded("").Text);
+    }
+}

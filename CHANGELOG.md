@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.7
+
+- The Toolbox has items for PHP (with a Laravel tab: route, controller, model, migration column, Blade), SQL, F#,
+  Objective-C, Kotlin, Ruby, Shell and Lua files, which had none.
+
 ## 0.12.6
 
 - MySQL results show Arabic and emoji correctly: the client is told to use UTF-8 instead of following the console code
