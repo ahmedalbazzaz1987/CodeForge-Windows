@@ -94,6 +94,9 @@ public static partial class BuildSystem
         if (names.Contains("Cargo.toml")) return "cargo test";
         if (names.Contains("go.mod")) return "go test ./...";
         if (names.Contains("package.json") && File.ReadAllText(Path.Combine(folder, "package.json")).Contains("\"test\"")) return "npm test";
+        // Laravel runs PHPUnit through artisan; other PHP projects through Composer's phpunit.
+        if (names.Contains("artisan") && names.Contains("composer.json")) return "php artisan test --without-tty";
+        if (names.Contains("phpunit.xml") || names.Contains("phpunit.xml.dist")) return @"vendor\bin\phpunit";
         if (Directory.Exists(Path.Combine(folder, "tests")) || names.Any(n => n.StartsWith("test_") && n.EndsWith(".py"))) return "python -m pytest";
         return null;
     }

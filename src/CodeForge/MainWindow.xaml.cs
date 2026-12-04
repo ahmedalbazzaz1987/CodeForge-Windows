@@ -35,7 +35,13 @@ public partial class MainWindow : Window
     private FindInFilesWindow? findWindow;
 
     /// <summary>A place in the code, for Navigate Backward and Forward.</summary>
-    private readonly record struct Place(string Path, int Line);
+    /// <summary>A place in the navigation history. The column brings Navigate Backward back to where the caret was;
+    /// places on the same line count as one.</summary>
+    private readonly record struct Place(string Path, int Line, int Column = 1)
+    {
+        public bool Equals(Place other) => Path == other.Path && Line == other.Line;
+        public override int GetHashCode() => HashCode.Combine(Path, Line);
+    }
     private List<Diagnostic> diagnostics = [];
     private readonly IntelliSense intelliSense;
     private readonly GitPanel gitPanel;
@@ -85,6 +91,8 @@ public partial class MainWindow : Window
             OpenFile = path => OpenPath(path),
             ShowText = ShowText,
             Status = text => StatusText.Text = text,
+            // Pull or a branch switch can add or remove files: the Explorer shows them (open tabs follow on their own).
+            FilesChanged = () => ReloadExplorer(),
             StatusChanged = status =>
             {
                 StatusBranch.Text = status == null ? "" : $"⎇ {status.Branch}" +
@@ -126,7 +134,8 @@ public partial class MainWindow : Window
         StatusBranch.Cursor = Cursors.Hand;
         StatusBranch.ToolTip = "Git Changes";
         StatusBranch.MouseLeftButtonUp += (_, _) => ShowGitChanges();
-        Activated += (_, _) => { if (workspace != null) gitPanel.Refresh(); ReloadFilesChangedOnDisk(); };
+        // Back from another app (a terminal, Explorer, git): files may have come or gone.
+        Activated += (_, _) => { if (workspace != null) { gitPanel.Refresh(); ReloadExplorer(); } ReloadFilesChangedOnDisk(); };
         // A file can change while Kryndev is in front too: from its own terminal, a build step or Git.
         new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), System.Windows.Threading.DispatcherPriority.Background,
             (_, _) => ReloadFilesChangedOnDisk(), Dispatcher).Start();
@@ -380,7 +389,7 @@ public partial class MainWindow : Window
             if (e.OriginalSource != DocumentTabs) return;
             // Leaving a file is a place to come back to.
             if (!navigatingHistory && e.RemovedItems.Count > 0 && e.RemovedItems[0] is TabItem { Tag: EditorDocument { Path: { } path } left })
-                history.Record(new Place(path, left.CaretPosition.Line));
+                history.Record(new Place(path, left.CaretPosition.Line, left.CaretPosition.Column));
             DocumentSelected();
         };
         PanelTabs.SelectionChanged += (_, e) => { if (e.OriginalSource == PanelTabs && PanelTabs.SelectedItem == TaskListTab) RefreshTaskList(); };
@@ -1707,7 +1716,10 @@ public partial class MainWindow : Window
         var folder = runFolder ?? workspace ?? "";
         // The last build's problems, then IntelliSense's (live) ones that the build didn't also report.
         var rows = diagnostics.Select(d => new ErrorRow(d, SafeFullPath(d, folder))).ToList();
+        // A server still finishing with the folder just closed can report on its files: only this project's and
+        // open files' problems belong here.
         rows.AddRange(intelliSense.LiveDiagnostics
+            .Where(live => InProjectOrOpen(live.File))
             .Where(live => !rows.Any(row => row.Line == live.Line && row.Message == live.Message && SamePath(row.FullPath, live.File)))
             .Select(live => new ErrorRow(live, live.File)));
         ErrorList.ItemsSource = rows;
@@ -1715,6 +1727,15 @@ public partial class MainWindow : Window
         var warnings = rows.Count - errors;
         ErrorsTab.Header = rows.Count == 0 ? "Error List" : $"Error List  ({errors} errors, {warnings} warnings)";
         foreach (var document in documents) document.SetDiagnostics(DiagnosticsFor(document));
+    }
+
+    private bool InProjectOrOpen(string file)
+    {
+        if (documents.Any(d => d.Path is { } path && SamePath(path, file))) return true;
+        if (workspace is null) return false;
+        var root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        try { return Path.GetFullPath(file).StartsWith(root, StringComparison.OrdinalIgnoreCase); }
+        catch (Exception) { return false; }
     }
 
     private IEnumerable<Diagnostic> DiagnosticsFor(EditorDocument document)
@@ -1904,12 +1925,12 @@ public partial class MainWindow : Window
         settings.Save();
     }
 
-    private Place? CurrentPlace => Current is { Path: { } path } document ? new Place(path, document.CaretPosition.Line) : null;
+    private Place? CurrentPlace => Current is { Path: { } path } document ? new Place(path, document.CaretPosition.Line, document.CaretPosition.Column) : null;
 
     private void GoTo(Place place)
     {
         navigatingHistory = true;
-        OpenPath(place.Path, place.Line);
+        OpenPath(place.Path, place.Line, place.Column);
         navigatingHistory = false;
     }
 

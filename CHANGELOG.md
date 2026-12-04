@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.9
+
+- Run All Tests finds Laravel tests (`php artisan test --without-tty`, which failed without a console) and PHPUnit
+  projects (`vendor\bin\phpunit`).
+- Class View, Find in Files and IntelliSense skip the `vendor` folder at a project's top (Composer, Go, Bundler):
+  Laravel's thousands of library classes buried the project's own. A deeper `vendor` folder, like Laravel's
+  `resources\views\vendor`, is still searched.
+- The Error List no longer keeps problems from the folder just closed, which a language server could still report.
+- Navigate Backward returns to the column the caret was at, not the start of the line.
+- The Explorer shows files that Pull or a branch switch added or removed, and refreshes when you come back to Kryndev.
+- The Terminal pane drops color codes (Laravel's test output showed `[30;42;1m`) and asks tools not to send them.
+
 ## 0.12.8
 
 - Extract Method passes variables used only inside interpolated strings (f"{radius}", $"{name}", `${count}`), which

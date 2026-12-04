@@ -83,6 +83,16 @@ public class LanguageAndBuildTests
             Assert.Contains("vb", plan.Languages);
             Assert.Equal("dotnet build -c Release", BuildSystem.Detect(folder, BuildConfiguration.Release)!.Build);
             Assert.Equal("dotnet test", BuildSystem.TestCommand(folder));
+            var php = Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                File.WriteAllText(Path.Combine(php, "composer.json"), "{}");
+                File.WriteAllText(Path.Combine(php, "phpunit.xml"), "");
+                Assert.Equal(@"vendor\bin\phpunit", BuildSystem.TestCommand(php));
+                File.WriteAllText(Path.Combine(php, "artisan"), "");
+                Assert.Equal("php artisan test --without-tty", BuildSystem.TestCommand(php));
+            }
+            finally { Directory.Delete(php, true); }
 
             // A solution with its project in a subfolder: run that project.
             File.Delete(Path.Combine(folder, "Shop.vbproj"));

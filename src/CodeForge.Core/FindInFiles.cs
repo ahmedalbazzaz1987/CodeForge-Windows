@@ -49,7 +49,10 @@ public static class FileSearch
                 foreach (var sub in Directory.GetDirectories(folder))
                 {
                     var name = Path.GetFileName(sub);
-                    if (!SkippedFolders.Contains(name) && !name.StartsWith('.')) Walk(sub);
+                    // A vendor folder at the top is Composer's, Go's or Bundler's libraries; deeper in (Laravel's
+                    // resources/views/vendor) it's the project's own.
+                    var isDependencies = folder == root && name.Equals("vendor", StringComparison.OrdinalIgnoreCase);
+                    if (!SkippedFolders.Contains(name) && !name.StartsWith('.') && !isDependencies) Walk(sub);
                 }
             }
             catch (UnauthorizedAccessException) { }

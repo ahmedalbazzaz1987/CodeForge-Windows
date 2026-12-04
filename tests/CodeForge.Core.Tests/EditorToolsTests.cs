@@ -26,6 +26,15 @@ public class EditorToolsTests
             Assert.Empty(FileSearch.Search("TOTAL", folder, new SearchOptions(MatchCase: true)));
             Assert.Equal(2, FileSearch.Search("total", folder, new SearchOptions(FileTypes: "*.vb; *.cs")).Count);
             Assert.Single(FileSearch.Search(@"Dim (\w+)", folder, new SearchOptions(RegularExpression: true)));
+
+            // Composer's vendor\ at the top is skipped; a vendor folder deeper in is the project's own.
+            Directory.CreateDirectory(Path.Combine(folder, "vendor", "laravel"));
+            File.WriteAllText(Path.Combine(folder, "vendor", "laravel", "skip.php"), "total");
+            Directory.CreateDirectory(Path.Combine(folder, "views", "vendor"));
+            File.WriteAllText(Path.Combine(folder, "views", "vendor", "mail.php"), "total");
+            var withVendor = FileSearch.Search("total", folder, new SearchOptions());
+            Assert.Equal(4, withVendor.Count);
+            Assert.Contains(withVendor, m => m.Path.EndsWith("mail.php"));
             Assert.Null(FileSearch.Expression("(", new SearchOptions(RegularExpression: true)));
         }
         finally { Directory.Delete(folder, true); }

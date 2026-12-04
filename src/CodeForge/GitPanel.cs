@@ -20,6 +20,8 @@ public sealed class GitPanel : DockPanel
     public Action<string> Status { get; init; } = _ => { };
     /// <summary>The branch changed (or the folder isn't a repository: null), for the status bar.</summary>
     public Action<GitStatus?> StatusChanged { get; init; } = _ => { };
+    /// <summary>After a Git command that can change the working folder (pull, branch switch, merge, discard…).</summary>
+    public Action FilesChanged { get; init; } = () => { };
     public Func<Window> Owner { get; init; } = () => Application.Current.MainWindow;
 
     public GitStatus? Current { get; private set; }
@@ -241,6 +243,7 @@ public sealed class GitPanel : DockPanel
         if (result.Succeeded)
         {
             Status(success ?? "Ready");
+            FilesChanged();
             then?.Invoke();
         }
         else if (GitIdentity.IsMissing(result.Message))

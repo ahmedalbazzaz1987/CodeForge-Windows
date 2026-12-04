@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Controls;
 using System.Windows.Input;
+using CodeForge.Core;
 
 namespace CodeForge;
 
@@ -59,6 +60,7 @@ public sealed class Terminal
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false),
         };
+        info.Environment["NO_COLOR"] = "1";
         try
         {
             shell = Process.Start(info);
@@ -141,6 +143,8 @@ public sealed class Terminal
 
     private void Append(string text)
     {
+        // The panel can't draw colors: drop the codes tools send anyway (Laravel's test output…), as the Output pane does.
+        text = ConsoleText.StripAnsi(text);
         if (text.Length == 0) return;
         output.AppendText(text);
         if (output.Text.Length > 1_000_000) output.Text = output.Text[^800_000..];
