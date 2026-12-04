@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.6
+
+- MySQL results show Arabic and emoji correctly: the client is told to use UTF-8 instead of following the console code
+  page, which turned them into "????".
+
 ## 0.12.5
 
 - Laravel projects: Start serves the site with `php artisan serve` and opens it in the browser, and Build runs

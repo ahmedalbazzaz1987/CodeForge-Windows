@@ -261,7 +261,8 @@ public static class DatabaseClient
                 arguments.AddRange(["-c", sql]);
                 return ("psql", arguments);
             case DataConnectionKind.MySql:
-                arguments.AddRange(["--batch", "--raw", "-h", connection.Location]);
+                // UTF-8 whatever the console code page: otherwise Arabic and emoji come back as "????".
+                arguments.AddRange(["--batch", "--raw", "--default-character-set=utf8mb4", "-h", connection.Location]);
                 if (connection.Port.Length > 0) arguments.AddRange(["-P", connection.Port]);
                 if (connection.User.Length > 0) arguments.AddRange(["-u", connection.User]);
                 if (connection.Database.Length > 0) arguments.AddRange(["-D", connection.Database]);

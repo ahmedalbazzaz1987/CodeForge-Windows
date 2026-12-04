@@ -301,3 +301,14 @@ public class LaravelTests
         }
     }
 }
+
+public class MySqlEncodingTests
+{
+    /// <summary>Arabic and emoji came back from MySQL as "????" when the client followed the console code page.</summary>
+    [Fact]
+    public void MySqlAlwaysTalksUtf8()
+    {
+        var command = DatabaseClient.Command(new DataConnection("1", "Local", DataConnectionKind.MySql, "localhost", Database: "shop"), "SELECT 1")!.Value;
+        Assert.Contains("--default-character-set=utf8mb4", command.Arguments);
+    }
+}
