@@ -38,6 +38,7 @@ public static class ExtractMethod
         text = text.Replace("\r\n", "\n");
         var lines = text.Split('\n');
         var masked = Mask(text, language).Split('\n');
+        var uses = Mask(text, language, keepingInterpolations: true).Split('\n');
         var starts = new List<int> { 0 };
         for (var i = 0; i < text.Length; i++) if (text[i] == '\n') starts.Add(i + 1);
         int LineOf(int offset) => starts.FindLastIndex(s => s <= offset) is var line && line >= 0 ? line : 0;
@@ -45,6 +46,16 @@ public static class ExtractMethod
         // Whole lines, without blank ones at either end.
         var first = LineOf(selectionStart);
         var last = LineOf(Math.Max(selectionStart, selectionStart + selectionLength - (selectionLength > 0 ? 1 : 0)));
+        // A selection that stops in the next line's indentation (Home, then Shift+Down) doesn't take that line,
+        // and one that starts after the last character of its line doesn't take that one.
+        static bool Blank(string part) => part.All(c => c == ' ' || c == '\t');
+        var selectedEnd = Math.Min(text.Length, selectionStart + selectionLength);
+        if (last > first && Blank(text[starts[last]..Math.Max(starts[last], selectedEnd)])) last--;
+        if (first < last)
+        {
+            var lineEnd = first + 1 < starts.Count ? starts[first + 1] - 1 : text.Length;
+            if (Blank(text[Math.Min(selectionStart, lineEnd)..lineEnd])) first++;
+        }
         while (first <= last && lines[first].Trim().Length == 0) first++;
         while (last >= first && lines[last].Trim().Length == 0) last--;
         if (first > last) throw new Failure("Select the lines to move into the new method.");
@@ -82,8 +93,8 @@ public static class ExtractMethod
         var declaredInside = new List<(string Name, string? Type)>();
         for (var index = first; index <= last; index++) declaredInside.AddRange(flavor.Declarations(masked[index]));
 
-        var after = string.Join("\n", masked[(last + 1)..Math.Max(bodyEnd, last + 1)]);
-        var usedInside = Identifiers(selected).Select(Key).ToHashSet();
+        var after = string.Join("\n", uses[(last + 1)..Math.Max(bodyEnd, last + 1)]);
+        var usedInside = Identifiers(string.Join("\n", uses[first..(last + 1)])).Select(Key).ToHashSet();
         var usedAfter = Identifiers(after).Select(Key).ToHashSet();
         var assignedInside = Assignments(selected).Select(Key).ToHashSet();
 
@@ -157,8 +168,10 @@ public static class ExtractMethod
 
     private static string Indentation(string line) => new(line.TakeWhile(c => c is ' ' or '\t').ToArray());
 
-    /// <summary>Blanks out strings and comments (keeping line breaks) so that words in them aren't taken for code.</summary>
-    public static string Mask(string text, Language language)
+    /// <summary>Blanks out strings and comments (keeping line breaks) so that words in them aren't taken for code. With
+    /// <paramref name="keepingInterpolations"/>, the code in interpolation holes stays — f"{radius}", $"{x}", `${x}`,
+    /// "\(x)" — since it uses variables too.</summary>
+    public static string Mask(string text, Language language, bool keepingInterpolations = false)
     {
         var output = new StringBuilder(text);
         var comment = language.LineComment?.Trim();
@@ -205,7 +218,9 @@ public static class ExtractMethod
                     k++;
                 }
                 // Keep the quotes, so the code still reads as a string (inferring a type from "…").
-                Blank(i + 1, Math.Max(i + 1, k - 1));
+                var keep = keepingInterpolations ? Holes(text, i, Math.Max(i + 1, k - 1), language.Id) : [];
+                for (var m = i + 1; m < Math.Min(Math.Max(i + 1, k - 1), text.Length); m++)
+                    if (text[m] != '\n' && !keep.Contains(m)) output[m] = ' ';
                 i = Math.Max(k, i + 1);
             }
             else
@@ -214,6 +229,62 @@ public static class ExtractMethod
             }
         }
         return output.ToString();
+    }
+
+    /// <summary>The offsets of the code inside the interpolation holes of the string whose opening quote is at
+    /// <paramref name="quote"/> and whose text ends before <paramref name="end"/>.</summary>
+    private static HashSet<int> Holes(string text, int quote, int end, string languageId)
+    {
+        var keep = new HashSet<int>();
+        var start = quote;
+        while (start > 0 && quote - start < 3 && (char.IsLetter(text[start - 1]) || text[start - 1] is '$' or '@')) start--;
+        var marks = text[start..quote];
+        // Keeps what follows an opening bracket up to its partner; a top-level ":" or "!" starts a format spec.
+        int Scan(int from, char open, char close, bool stopsAtFormat)
+        {
+            int depth = 1, nested = 0, k = from;
+            while (k < end)
+            {
+                var c = text[k];
+                if (c == open) depth++;
+                else if (c == close && --depth == 0) return k + 1;
+                if (c is '(' or '[') nested++;
+                else if (c is ')' or ']') nested--;
+                if (stopsAtFormat && depth == 1 && nested <= 0 && c is ':' or '!')
+                {
+                    while (k < end && text[k] != close) k++;
+                    return k + 1;
+                }
+                keep.Add(k);
+                k++;
+            }
+            return k;
+        }
+        var i = quote + 1;
+        var braces = languageId switch
+        {
+            "python" => marks.Contains('f') || marks.Contains('F'),
+            "csharp" or "vb" => marks.Contains('$'),
+            _ => false,
+        };
+        if (languageId == "swift")
+        {
+            while (i + 1 < end) i = text[i] == '\\' && text[i + 1] == '(' ? Scan(i + 2, '(', ')', false) : i + 1;
+        }
+        else if (languageId is "javascript" or "typescript" && text[quote] == '`')
+        {
+            while (i + 1 < end) i = text[i] == '$' && text[i + 1] == '{' ? Scan(i + 2, '{', '}', false) : i + 1;
+        }
+        else if (braces)
+        {
+            while (i < end)
+            {
+                if (text[i] != '{') { i++; continue; }
+                if (i + 1 < end && text[i + 1] == '{') { i += 2; continue; }   // {{ is a literal brace
+                i = Scan(i + 1, '{', '}', true);
+            }
+        }
+        return keep;
     }
 
     private static IEnumerable<string> Identifiers(string text) =>

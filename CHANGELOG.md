@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.8
+
+- Extract Method passes variables used only inside interpolated strings (f"{radius}", $"{name}", `${count}`), which
+  it left out, so the new method failed with "name is not defined".
+- Extract Method no longer takes the next line when the selection only reaches into its indentation (Home, then
+  Shift+Down): selecting the lines before a `return` said the selection returned from the method.
+
 ## 0.12.7
 
 - The Toolbox has items for PHP (with a Laravel tab: route, controller, model, migration column, Blade), SQL, F#,

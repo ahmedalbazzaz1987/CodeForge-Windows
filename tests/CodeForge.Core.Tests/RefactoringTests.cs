@@ -13,6 +13,39 @@ public class RefactoringTests
         return ExtractMethod.Extract(text, start, Math.Min(end, text.Length) - start, language);
     }
 
+    /// <summary>Home goes to the first non-blank character, so Home then Shift+Down twice stops in the indentation
+    /// of the return line. That line isn't part of the selection.</summary>
+    [Fact]
+    public void SelectionEndingInTheNextLinesIndentationLeavesThatLineOut()
+    {
+        var code = "def describe(radius):\n    value = radius * 2\n    label = \"small\" if value < 10 else \"large\"\n    print(label)\n    return label\n";
+        var start = code.IndexOf("label =");
+        var result = ExtractMethod.Extract(code, start, code.IndexOf("return") - start, "python", "report");
+        Assert.Contains("def report(value):", result.Text);
+        Assert.Contains("    label = report(value)\n    return label", result.Text);
+        var afterColon = code.IndexOf(':') + 1;
+        var second = ExtractMethod.Extract(code, afterColon, start - afterColon + 5, "python");
+        Assert.Contains("def new_method(radius):\n    value = radius * 2", second.Text);
+    }
+
+    /// <summary>Variables used only inside interpolations (f"{radius}") are still passed to the new method.</summary>
+    [Fact]
+    public void InterpolatedVariablesBecomeParameters()
+    {
+        var python = "def describe(radius):\n    value = radius * 2\n    label = \"big\"\n    print(f\"r={radius} v={value:.2f} {{x}}\")\n    return label\n";
+        Assert.Contains("def new_method(radius, value):", Extract(python, 3, 4, "python").Text);
+        static string Header(string text, string keyword) =>
+            text.Split('\n').FirstOrDefault(l => l.Contains(keyword) && (l.Contains("ewMethod(") || l.Contains("new_method("))) ?? "";
+        var csharp = "class P\n{\n    static void Run(int count)\n    {\n        string name = \"a\";\n        Console.WriteLine($\"{name}: {count:N0}\");\n    }\n}\n";
+        var cs = Header(Extract(csharp, 6, 6, "csharp").Text, "void");
+        Assert.True(cs.Contains("int count") && cs.Contains("string name"), cs);
+        var js = "function run(count) {\n    const name = 'a';\n    console.log(`${name} ${count}`);\n}\n";
+        var javascript = Header(Extract(js, 3, 3, "javascript").Text, "func");
+        Assert.True(javascript.Contains("count") && javascript.Contains("name"), javascript);
+        // Plain strings still don't count.
+        Assert.Contains("def new_method():", Extract(python.Replace("f\"", "\""), 3, 4, "python").Text);
+    }
+
     [Fact]
     public void VisualBasicGetsAFunctionWithTypedParameters()
     {
