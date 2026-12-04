@@ -277,3 +277,27 @@ public class ExternalChangeTests
         Assert.Equal(ExternalChange.Ask, ExternalChanges.Action("theirs", "old", "mine"));
     }
 }
+
+public class LaravelTests
+{
+    /// <summary>Start in a Laravel project serves the site and opens it, instead of running a routes file with php.</summary>
+    [Fact]
+    public void LaravelServesTheSite()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "CFT_laravel_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            foreach (var name in new[] { "artisan", "composer.json", "package.json" }) File.WriteAllText(Path.Combine(folder, name), """{ "scripts": { "build": "vite build" } }""");
+            var plan = BuildSystem.Detect(folder)!;
+            Assert.Equal("php artisan serve", plan.Run);
+            Assert.Equal("composer install", plan.Build);
+            Assert.Equal("http://127.0.0.1:8000", BuildSystem.ListeningAddress("   INFO  Server running on [http://127.0.0.1:8000]."));
+            Assert.Equal("http://localhost:5000", BuildSystem.ListeningAddress("Now listening on: http://localhost:5000"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

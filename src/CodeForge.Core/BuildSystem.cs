@@ -41,6 +41,9 @@ public static partial class BuildSystem
             return new BuildPlan($".NET ({name})", build, "dotnet clean", folder, run,
                                  ["csharp", "vb", "fsharp", "razor", "xaml", "html", "css", "javascript", "json", "xml"]);
         }
+        // Laravel (it has a package.json too, for its front-end assets): Start serves the site, as Visual Studio runs a web project.
+        if (names.Contains("artisan") && names.Contains("composer.json"))
+            return new BuildPlan("Laravel", "composer install", null, folder, "php artisan serve", ["php", "html", "css", "javascript"]);
         if (names.Contains("package.json"))
         {
             var manifest = File.ReadAllText(Path.Combine(folder, "package.json"));
@@ -113,12 +116,14 @@ public static partial class BuildSystem
     {
         var match = ListeningRegex().Match(output);
         if (!match.Success) return null;
-        return match.Groups[1].Value.Replace("[::]", "localhost").Replace("0.0.0.0", "localhost").Replace("+", "localhost").Replace("*", "localhost");
+        var address = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+        return address.Replace("[::]", "localhost").Replace("0.0.0.0", "localhost").Replace("+", "localhost").Replace("*", "localhost");
     }
 
     [GeneratedRegex(@"net\d+\.\d+-windows[\d.]+")]
     private static partial Regex WindowsTarget();
 
-    [GeneratedRegex(@"Now listening on: (https?://\S+)")]
+    /// <summary>ASP.NET's "Now listening on: http://…" and Laravel's "Server running on [http://…]".</summary>
+    [GeneratedRegex(@"Now listening on: (https?://\S+)|Server running on \[(https?://[^\s\]]+)\]")]
     private static partial Regex ListeningRegex();
 }

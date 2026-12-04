@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.5
+
+- Laravel projects: Start serves the site with `php artisan serve` and opens it in the browser, and Build runs
+  `composer install`. Before, Start ran the npm scripts or the open PHP file instead.
+
 ## 0.12.4
 
 Fixes found by a full functional test of Kryndev:
