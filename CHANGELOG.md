@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.4
+
+Fixes found by a full functional test of Kryndev:
+
+- A tab follows its file when it changes outside Kryndev (a git checkout, a formatter, the terminal): it reloads when
+  it has no unsaved edits, and Kryndev asks before replacing edits. Before, the next Save silently wrote the old text
+  back over the change.
+- Build in an npm project runs npm install first, like dotnet build restores, so a project just cloned builds.
+- TypeScript builds use the real TypeScript compiler: they fetched an unrelated npm package called "tsc" and failed.
+
 ## 0.12.3
 
 Fixes found by building a whole ASP.NET Core shopping site in Kryndev:
