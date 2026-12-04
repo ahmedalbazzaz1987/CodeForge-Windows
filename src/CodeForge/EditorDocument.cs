@@ -36,6 +36,9 @@ public sealed class EditorDocument
     /// <summary>A breakpoint was set or cleared by clicking the margin: the window stores it and tells the debugger.</summary>
     public event Action? BreakpointsChanged;
     private Encoding encoding = new UTF8Encoding(false);
+    /// <summary>The text as last opened or saved, and the file's time then, to notice changes made outside Kryndev.</summary>
+    private string savedText;
+    private DateTime? diskTime;
 
     public EditorDocument(string? path, string text, string untitledName = "Untitled")
     {
@@ -60,6 +63,8 @@ public sealed class EditorDocument
         Editor.Text = text;
         Editor.IsModified = false;
         Editor.Document.UndoStack.ClearAll();
+        savedText = text;
+        diskTime = Modified(path);
         SearchPanel.Install(Editor.TextArea);
         diagnostics = new DiagnosticRenderer(Editor);
         Editor.TextArea.TextView.BackgroundRenderers.Add(diagnostics);
@@ -162,10 +167,42 @@ public sealed class EditorDocument
         }
         if (Path == null) throw new InvalidOperationException("Choose a file name first.");
         File.WriteAllText(Path, Editor.Text, encoding);
+        savedText = Editor.Text;
+        diskTime = Modified(Path);
         Editor.IsModified = false;
         StateChanged?.Invoke();
         Saved?.Invoke();
     }
+
+    private static DateTime? Modified(string? path) => path != null && File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+
+    /// <summary>
+    /// Takes in a change made to the file outside Kryndev (a terminal, git, a formatter) and says what it did. Ask changes
+    /// nothing, as the tab's unsaved edits would be lost: the caller asks, then calls ReloadFromDisk(force: true) or KeepEdits().
+    /// </summary>
+    public ExternalChange ReloadFromDisk(bool force = false)
+    {
+        if (Modified(Path) is not DateTime time || (!force && time == diskTime)) return ExternalChange.None;
+        string text;
+        try { text = File.ReadAllText(Path!, encoding); }
+        catch (IOException) { return ExternalChange.None; }   // still being written: try again next time
+        var action = force ? ExternalChange.Reload : ExternalChanges.Action(text, savedText, Editor.Text);
+        if (action == ExternalChange.Ask) return action;
+        if (action == ExternalChange.Reload)
+        {
+            var caret = Editor.CaretOffset;
+            Editor.Document.Replace(0, Editor.Document.TextLength, text);   // one undoable edit
+            Editor.CaretOffset = Math.Min(caret, Editor.Document.TextLength);
+        }
+        if (action != ExternalChange.None) Editor.IsModified = false;
+        savedText = text;
+        diskTime = time;
+        StateChanged?.Invoke();
+        return action;
+    }
+
+    /// <summary>Keeps the tab's edits over a change on disk; saving them will replace it.</summary>
+    public void KeepEdits() => diskTime = Modified(Path);
 
     public void ApplyTheme()
     {

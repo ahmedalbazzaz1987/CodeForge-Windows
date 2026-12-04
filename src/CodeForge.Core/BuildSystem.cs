@@ -46,7 +46,8 @@ public static partial class BuildSystem
             var manifest = File.ReadAllText(Path.Combine(folder, "package.json"));
             bool hasBuild = manifest.Contains("\"build\""), hasStart = manifest.Contains("\"start\"");
             if (hasBuild || hasStart)
-                return new BuildPlan("npm", hasBuild ? "npm run build" : "npm install", null, folder, hasStart ? "npm start" : null,
+                // Install first, like dotnet build restores: a project just cloned or unzipped has no node_modules yet.
+                return new BuildPlan("npm", hasBuild ? "npm install && npm run build" : "npm install", null, folder, hasStart ? "npm start" : null,
                                      ["javascript", "typescript", "json", "html", "css"]);
         }
         if (names.Contains("Cargo.toml"))
@@ -57,7 +58,8 @@ public static partial class BuildSystem
         if (names.Contains("CMakeLists.txt"))
             return new BuildPlan("CMake", $"cmake -S . -B build && cmake --build build --config {configuration}", "rmdir /s /q build", folder, null, ["c", "cpp"]);
         if (names.Contains("tsconfig.json"))
-            return new BuildPlan("TypeScript", "npx --yes tsc", null, folder, null, ["typescript"]);
+            // -p typescript: without it, npx fetches the unrelated "tsc" package when TypeScript isn't installed here.
+            return new BuildPlan("TypeScript", "npx --yes -p typescript tsc", null, folder, null, ["typescript"]);
         return null;
     }
 

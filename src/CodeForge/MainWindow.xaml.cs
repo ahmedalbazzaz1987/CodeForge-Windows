@@ -126,7 +126,10 @@ public partial class MainWindow : Window
         StatusBranch.Cursor = Cursors.Hand;
         StatusBranch.ToolTip = "Git Changes";
         StatusBranch.MouseLeftButtonUp += (_, _) => ShowGitChanges();
-        Activated += (_, _) => { if (workspace != null) gitPanel.Refresh(); };
+        Activated += (_, _) => { if (workspace != null) gitPanel.Refresh(); ReloadFilesChangedOnDisk(); };
+        // A file can change while Kryndev is in front too: from its own terminal, a build step or Git.
+        new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), System.Windows.Threading.DispatcherPriority.Background,
+            (_, _) => ReloadFilesChangedOnDisk(), Dispatcher).Start();
         PropertiesHost.Child = properties;
         BuildMenu();
         WireControls();
@@ -850,6 +853,29 @@ public partial class MainWindow : Window
     }
 
     private TabItem? TabFor(EditorDocument document) => DocumentTabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Tag == document);
+
+    private bool askingAboutDiskChange;
+
+    /// <summary>
+    /// Tabs follow changes made to their files outside Kryndev, as in Visual Studio: without this, the next Save silently
+    /// put back the old text over a git checkout or a formatter's work.
+    /// </summary>
+    private void ReloadFilesChangedOnDisk()
+    {
+        if (askingAboutDiskChange) return;
+        foreach (var document in documents.ToList())
+        {
+            // Unsaved edits would be lost: ask, but only while the user is here to answer.
+            if (document.ReloadFromDisk() != ExternalChange.Ask || !IsActive) continue;
+            askingAboutDiskChange = true;
+            Select(document);
+            var answer = MessageBox.Show(this, $"“{document.DisplayName}” was changed outside Kryndev, and this tab has unsaved changes. Reload it from disk and lose them?",
+                "Kryndev", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes) document.ReloadFromDisk(force: true);
+            else document.KeepEdits();
+            askingAboutDiskChange = false;
+        }
+    }
 
     private void Select(EditorDocument document)
     {

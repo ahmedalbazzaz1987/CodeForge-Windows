@@ -242,3 +242,38 @@ public class ItemTemplateChoiceTests
         Assert.Single(ItemTemplates.Files(ItemTemplates.All.First(t => t.Name == "Razor View (partial)"), "_Card.cshtml", "Shop.Pages"));
     }
 }
+
+public class JavaScriptBuildTests
+{
+    [Fact]
+    public void NodeBuildsInstallFirstAndUseTheRealTypeScript()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "CFT_npm_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "tsconfig.json"), "{}");
+            // npx tsc without -p typescript downloads the unrelated "tsc" package when TypeScript isn't installed.
+            Assert.Equal("npx --yes -p typescript tsc", BuildSystem.Detect(folder)!.Build);
+            File.WriteAllText(Path.Combine(folder, "package.json"), """{ "scripts": { "build": "tsc", "start": "node dist/index.js" } }""");
+            Assert.Equal("npm install && npm run build", BuildSystem.Detect(folder)!.Build);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}
+
+public class ExternalChangeTests
+{
+    /// <summary>A file changed outside the editor reloads in a tab with no edits; with edits, the user is asked.</summary>
+    [Fact]
+    public void ReloadsCleanTabsAndAsksAboutEditedOnes()
+    {
+        Assert.Equal(ExternalChange.None, ExternalChanges.Action("a", "a", "a b"));
+        Assert.Equal(ExternalChange.Reload, ExternalChanges.Action("new", "old", "old"));
+        Assert.Equal(ExternalChange.Adopt, ExternalChanges.Action("mine", "old", "mine"));
+        Assert.Equal(ExternalChange.Ask, ExternalChanges.Action("theirs", "old", "mine"));
+    }
+}
