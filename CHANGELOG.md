@@ -7,6 +7,8 @@
 - Run All Tests for Python uses unittest when pytest isn't installed (it failed), and runs failing tests once.
 - Debugging Python's top-level code shows its variables: the Locals window was empty because they're Globals there.
 - The Explorer and the Git panel follow commands typed in the Terminal (new files, a branch switched with git).
+- PHP's punctuation and numbers are readable in the dark themes: colors in a language's definition follow what
+  they're named for (the old dark green and dark blue were drawn dim).
 
 ## 0.12.9
 

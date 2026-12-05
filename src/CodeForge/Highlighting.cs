@@ -74,8 +74,45 @@ public static partial class Highlighting
     [GeneratedRegex(@"foreground=""([^""]+)""")]
     private static partial Regex ForegroundAttribute();
 
-    /// <summary>Gives a built-in definition the theme's syntax colors, by what each original color means.</summary>
-    private static string Recolor(string xml, Themes.Palette palette) => ForegroundAttribute().Replace(xml, match =>
+    /// <summary>A named &lt;Color&gt; element (with its foreground), or a foreground attribute anywhere else.</summary>
+    [GeneratedRegex(@"<Color\b[^>]*>|foreground=""([^""]+)""")]
+    private static partial Regex ColorOrForeground();
+
+    [GeneratedRegex(@"\bname\s*=\s*""([^""]+)""")]
+    private static partial Regex NameAttribute();
+
+    /// <summary>The theme color for a definition's named color, by what the name says it is. PHP's "Punctuation" is
+    /// DarkGreen and its "NumberLiteral" DarkBlue: by value they became a comment and a keyword, drawn dim.</summary>
+    private static string? ColorForName(string name, Themes.Palette palette)
+    {
+        var n = name.ToLowerInvariant();
+        if (n.Contains("comment")) return palette.Comment;
+        if (n.Contains("string") || n.Contains("char") || n.Contains("heredoc")) return palette.String;
+        if (n.Contains("number") || n.Contains("digit")) return palette.Number;
+        if (n.Contains("keyword") || n.Contains("statement") || n.Contains("modifier")) return palette.Keyword;
+        if (n.Contains("type")) return palette.Type;
+        if (n.Contains("function") || n.Contains("method")) return palette.Function;
+        if (n.Contains("punctuation") || n == "operators" || n == "operator") return palette.EditorText;
+        return null;
+    }
+
+    /// <summary>Gives a built-in definition the theme's syntax colors: by what a named color is for, else by what its
+    /// original color means.</summary>
+    private static string Recolor(string xml, Themes.Palette palette) => ColorOrForeground().Replace(xml, match =>
+    {
+        if (match.Value.StartsWith("<Color", StringComparison.Ordinal))
+        {
+            var element = match.Value;
+            var name = NameAttribute().Match(element);
+            var byName = name.Success ? ColorForName(name.Groups[1].Value, palette) : null;
+            return ForegroundAttribute().Replace(element, foreground =>
+                byName != null ? $"foreground=\"{byName}\"" : RecolorValue(foreground, palette));
+        }
+        return RecolorValue(match, palette);
+    });
+
+    /// <summary>A foreground attribute recolored by what its original color means.</summary>
+    private static string RecolorValue(Match match, Themes.Palette palette)
     {
         var original = match.Groups[1].Value;
         var named = original.ToLowerInvariant() switch
@@ -99,7 +136,7 @@ public static partial class Highlighting
             return $"foreground=\"{Lighten(color)}\"";
         }
         catch (FormatException) { return match.Value; }
-    });
+    }
 
     private static string Lighten(Color color)
     {
