@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.11
+
+- PHP and TeX get the theme's syntax colors: their definitions write `name ="PHP"` with a space, which went
+  unrecognized, so they kept the light theme's dark green and dark blue (`<?`, brackets and numbers were hard to read
+  on dark themes; 0.12.10's fix didn't reach them).
+
 ## 0.12.10
 
 - Edit ▸ IntelliSense ▸ Insert Snippet (Ctrl+Shift+X) lists the language's snippets at the caret, as in Visual

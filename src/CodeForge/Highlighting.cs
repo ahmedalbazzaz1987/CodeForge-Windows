@@ -68,7 +68,9 @@ public static partial class Highlighting
         return builtInXml;
     }
 
-    [GeneratedRegex(@"<SyntaxDefinition[^>]*\sname=""([^""]+)""")]
+    /// <summary>The definition's name; PHP's file writes it as <c>name ="PHP"</c>, which went unrecognized, so PHP kept
+    /// its light-theme colors.</summary>
+    [GeneratedRegex(@"<SyntaxDefinition[^>]*\sname\s*=\s*""([^""]+)""")]
     private static partial Regex SyntaxName();
 
     [GeneratedRegex(@"foreground=""([^""]+)""")]
