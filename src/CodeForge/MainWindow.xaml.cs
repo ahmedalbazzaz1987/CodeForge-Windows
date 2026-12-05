@@ -575,6 +575,8 @@ public partial class MainWindow : Window
         UpdateChrome();
         UpdateBranch();
         SaveSession();
+        // The Start Page shows the project now open (opened from its own Open recent list, it looked as if nothing happened).
+        if (OpenTabs == 0) StartPageView.Fill(StartPage, this);
     }
 
     /// <summary>

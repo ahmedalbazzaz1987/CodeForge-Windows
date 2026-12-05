@@ -279,7 +279,19 @@ public static class StartPageView
 
         var recent = new StackPanel { Width = 340, Margin = new Thickness(0, 0, 40, 24) };
         recent.Children.Add(new TextBlock { Text = "Open recent", FontSize = 18, Margin = new Thickness(0, 0, 0, 10) });
+        // One click opens a project, as in Visual Studio. The list then moves it to the top, so a double-click's second
+        // click would land on another project: it's ignored.
+        recent.PreviewMouseLeftButtonDown += (_, e) => { if (e.ClickCount > 1) e.Handled = true; };
         var folders = Settings.Current.RecentFolders.Where(Directory.Exists).Take(10).ToList();
+        bool IsOpen(string folder) => window.Workspace != null &&
+            string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), Path.GetFullPath(window.Workspace).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        if (window.Workspace != null)
+        {
+            // Opening a project shows its files in Solution Explorer, not here: say where to look.
+            var open = new TextBlock { Text = $"{Path.GetFileName(window.Workspace.TrimEnd('\\'))} is open. Pick a file in Solution Explorer, or open another project.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+            open.SetResourceReference(TextBlock.ForegroundProperty, "SubtleTextBrush");
+            recent.Children.Add(open);
+        }
         if (folders.Count == 0)
         {
             var none = new TextBlock { Text = "Projects you open appear here.", TextWrapping = TextWrapping.Wrap };
@@ -290,7 +302,14 @@ public static class StartPageView
         {
             var item = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 2) };
             var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = Path.GetFileName(folder.TrimEnd('\\')), FontWeight = FontWeights.SemiBold });
+            var name = new TextBlock { Text = Path.GetFileName(folder.TrimEnd('\\')), FontWeight = FontWeights.SemiBold };
+            if (IsOpen(folder))
+            {
+                name.Inlines.Add(new System.Windows.Documents.Run("   (open)") { FontWeight = FontWeights.Normal });
+                item.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+                item.BorderThickness = new Thickness(3, 0, 0, 0);
+            }
+            text.Children.Add(name);
             var path = new TextBlock { Text = folder, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
             path.SetResourceReference(TextBlock.ForegroundProperty, "SubtleTextBrush");
             text.Children.Add(path);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.12
+
+- Open recent on the Start Page shows what happened: the project you pick moves to the top, marked "(open)", with a
+  line pointing to Solution Explorer. It opened before, but the page stayed the same, as if the click did nothing.
+  One click opens a project, as in Visual Studio; a double-click no longer opens the project that moved under the mouse.
+
 ## 0.12.11
 
 - PHP and TeX get the theme's syntax colors: their definitions write `name ="PHP"` with a space, which went
