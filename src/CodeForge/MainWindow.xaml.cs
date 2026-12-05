@@ -60,6 +60,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         terminal = new Terminal(TerminalText, TerminalInput, TerminalPrompt);
+        // A command in the terminal can add or remove files, or switch the branch: the Explorer and Git follow.
+        terminal.CommandFinished = () => { if (workspace != null) { ReloadExplorer(); gitPanel.Refresh(); } };
         intelliSense = new IntelliSense
         {
             Workspace = () => workspace,
@@ -220,6 +222,7 @@ public partial class MainWindow : Window
                 Item("Complete _Word", () => intelliSense.Complete(Current), "Ctrl+Space", HasDocument),
                 Item("_Parameter Info", () => intelliSense.ShowParameterInfo(Current), "Ctrl+Shift+Space", HasDocument),
                 Item("_Quick Info", () => intelliSense.ShowQuickInfo(Current), "Ctrl+Shift+I", HasDocument),
+                Item("Insert _Snippet…", () => intelliSense.ShowSnippets(Current), "Ctrl+Shift+X", () => Current is { IsReadOnly: false }),
                 Line(),
                 Item("_Install Language Server for This File…", () => intelliSense.Install(Current), "", HasDocument)),
             Line(),

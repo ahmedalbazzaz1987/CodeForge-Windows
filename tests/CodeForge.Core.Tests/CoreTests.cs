@@ -83,6 +83,16 @@ public class LanguageAndBuildTests
             Assert.Contains("vb", plan.Languages);
             Assert.Equal("dotnet build -c Release", BuildSystem.Detect(folder, BuildConfiguration.Release)!.Build);
             Assert.Equal("dotnet test", BuildSystem.TestCommand(folder));
+            var python = Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                File.WriteAllText(Path.Combine(python, "test_math.py"), "");
+                var command = BuildSystem.TestCommand(python)!;
+                Assert.Contains("python -m pytest", command);
+                Assert.Contains("python -m unittest", command);
+                Assert.DoesNotContain("||", command);       // failing tests would run a second time under unittest
+            }
+            finally { Directory.Delete(python, true); }
             var php = Directory.CreateTempSubdirectory().FullName;
             try
             {

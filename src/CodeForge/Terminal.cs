@@ -29,6 +29,9 @@ public sealed class Terminal
     private string folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private string pending = "";
 
+    /// <summary>After each command: it may have made, moved or deleted files, or been git itself (switch, pull).</summary>
+    public Action CommandFinished { get; set; } = () => { };
+
     public Terminal(TextBox output, TextBox input, TextBlock prompt)
     {
         this.output = output;
@@ -133,6 +136,7 @@ public sealed class Terminal
             folder = cwd;
             prompt.Text = "PS " + (cwd.Length > 40 ? "…" + cwd[^38..] : cwd) + ">";
             pending = pending[(end + 1)..];
+            CommandFinished();
         }
         if (!pending.Contains('\u001E'))
         {

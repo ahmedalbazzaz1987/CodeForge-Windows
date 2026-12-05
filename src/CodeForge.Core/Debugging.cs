@@ -427,14 +427,22 @@ public sealed class DebugSession
         });
     }
 
-    /// <summary>The variables in a frame's first scope (usually "Locals").</summary>
+    /// <summary>The variables in a frame's first scope (usually "Locals"). Python's top-level code has an empty Locals
+    /// and keeps its variables in "Globals": show those then, so the window isn't empty.</summary>
     public void Locals(int frame, Action<List<DebugVariable>> completion)
     {
         adapter.Request("scopes", new JsonObject { ["frameId"] = frame }, response =>
         {
-            var reference = (response["body"]?["scopes"] as JsonArray)?.FirstOrDefault()?["variablesReference"]?.GetValue<int>() ?? 0;
+            var scopes = (response["body"]?["scopes"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+            var reference = scopes.FirstOrDefault()?["variablesReference"]?.GetValue<int>() ?? 0;
             if (reference <= 0) { completion([]); return; }
-            Variables(reference, completion);
+            var globals = scopes.Skip(1).FirstOrDefault(s => string.Equals((string?)s["name"], "Globals", StringComparison.OrdinalIgnoreCase))
+                ?["variablesReference"]?.GetValue<int>() ?? 0;
+            Variables(reference, list =>
+            {
+                if (list.Count == 0 && globals > 0) Variables(globals, completion);
+                else completion(list);
+            });
         });
     }
 

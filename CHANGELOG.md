@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.10
+
+- Edit ▸ IntelliSense ▸ Insert Snippet (Ctrl+Shift+X) lists the language's snippets at the caret, as in Visual
+  Studio; pick one and Tab through its fields.
+- Run All Tests for Python uses unittest when pytest isn't installed (it failed), and runs failing tests once.
+- Debugging Python's top-level code shows its variables: the Locals window was empty because they're Globals there.
+- The Explorer and the Git panel follow commands typed in the Terminal (new files, a branch switched with git).
+
 ## 0.12.9
 
 - Run All Tests finds Laravel tests (`php artisan test --without-tty`, which failed without a console) and PHPUnit

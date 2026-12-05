@@ -296,6 +296,22 @@ public sealed class IntelliSense
         RequestCompletion(document, explicitly: true);
     }
 
+    /// <summary>Insert Snippet, as in Visual Studio: only this language's snippets, at the caret. Picking one inserts
+    /// it with its fields to fill in, like typing its shortcut and pressing Tab.</summary>
+    public void ShowSnippets(EditorDocument? document)
+    {
+        if (document == null || document.IsReadOnly) return;
+        ++completionGeneration;     // a completion request still on its way mustn't replace this list
+        var items = Snippets.ForLanguage(document.Language.Id)
+            .Select(s => new CompletionEntry(s.Shortcut, s.Title, 15, s.Shortcut, s.Shortcut, "~" + s.Shortcut, Snippet: s.Body)).ToList();
+        if (items.Count == 0)
+        {
+            Status($"No snippets for {document.Language.Name}: add some in Tools ▸ Code Snippets Manager");
+            return;
+        }
+        Show(document, items, document.Editor.CaretOffset, explicitly: true);
+    }
+
     private void RequestCompletion(EditorDocument document, bool explicitly)
     {
         var request = ++completionGeneration;
