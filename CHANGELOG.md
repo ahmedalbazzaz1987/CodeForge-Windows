@@ -5,6 +5,8 @@
 - PHP and TeX get the theme's syntax colors: their definitions write `name ="PHP"` with a space, which went
   unrecognized, so they kept the light theme's dark green and dark blue (`<?`, brackets and numbers were hard to read
   on dark themes; 0.12.10's fix didn't reach them).
+- Git Changes and the branch in the status bar work when Kryndev was started from a console (from its own Terminal,
+  `CodeForge.exe <folder>`, say): git inherited the console's input and hung, so the panel stayed empty.
 
 ## 0.12.10
 

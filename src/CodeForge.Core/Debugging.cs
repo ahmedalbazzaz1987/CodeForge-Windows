@@ -725,7 +725,7 @@ public static class NativeDebugging
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(gdb, "--version") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+            using var process = Process.Start(new ProcessStartInfo(gdb, "--version") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
             if (process == null) return 0;
             var output = process.StandardOutput.ReadToEndAsync();
             if (!process.WaitForExit(5000)) { process.Kill(); return 0; }

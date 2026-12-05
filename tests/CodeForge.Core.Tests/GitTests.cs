@@ -42,6 +42,17 @@ public class GitTests
     }
 
     [Fact]
+    public void GitGetsItsOwnEmptyInput()
+    {
+        // Git mustn't share CodeForge's input: started from a console, git hung on the console's pipe. With its own,
+        // closed input, a command that reads input finishes at once (the empty blob's hash).
+        if (GitCommand.Program() == null) return;
+        var run = Task.Run(() => GitCommand.Run(Path.GetTempPath(), "hash-object", "--stdin"));
+        Assert.True(run.Wait(TimeSpan.FromSeconds(20)), "git waited for input");
+        Assert.Equal("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", run.Result.Output.Trim());
+    }
+
+    [Fact]
     public void RunsGitInAFolderWithAnArabicName()
     {
         if (GitCommand.Program() == null) return;

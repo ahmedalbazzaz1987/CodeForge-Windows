@@ -163,6 +163,9 @@ public static class GitCommand
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            // Git gets its own, empty input: when CodeForge was started from a console (its own Terminal, say), git
+            // would inherit that console's input pipe and hang on startup while the shell waits on the same pipe.
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
@@ -178,6 +181,7 @@ public static class GitCommand
         try
         {
             using var process = Process.Start(info)!;
+            process.StandardInput.Close();
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
