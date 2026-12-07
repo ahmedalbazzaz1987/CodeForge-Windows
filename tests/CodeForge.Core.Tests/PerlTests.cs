@@ -12,7 +12,9 @@ public class PerlTests
             Assert.Equal("perl", Languages.ForFile(name).Id);
         Assert.Equal("perl \"{file}\"", Languages.ForFile("hello.pl").RunCommand);
         // $#list starts with $: the variable pattern takes it, before # could start a comment.
-        var variable = new System.Text.RegularExpressions.Regex(Languages.ForFile("hello.pl").VariablePattern!);
+        // As AvalonEdit reads a rule: whitespace and # comments ignored in the pattern (an unescaped # broke all of Perl's colors).
+        var variable = new System.Text.RegularExpressions.Regex(Languages.ForFile("hello.pl").VariablePattern!,
+                                                               System.Text.RegularExpressions.RegexOptions.IgnorePatternWhitespace);
         Assert.Equal(["@list", "$#list", "%age", "$_"], variable.Matches("my @list; print $#list; my %age; $_").Select(m => m.Value));
     }
 

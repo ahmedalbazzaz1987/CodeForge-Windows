@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.14
+
+- Perl files are colored: 0.12.13's rule for Perl variables had a `#` (for `$#list`), which the editor reads as the
+  start of a comment inside the rule, so the whole definition failed to load and Perl showed no colors at all.
+
 ## 0.12.13
 
 - Perl, as in the Mac version: colors (variables like `$name`, `@list`, `%hash` stand out), Class View and the

@@ -85,8 +85,9 @@ public static class Languages
                       "exists exit for foreach ge grep gt if join keys last le local lt map my ne next no not open or our package pop print printf push " +
                       "qw redo ref require return reverse say scalar shift sort splice split sprintf state sub undef unless unshift until use values " +
                       "wantarray warn while xor",
-            // $#list starts with $: a variable, not a comment.
-            VariablePattern: @"(?:\$#?|[@%])(?:[A-Za-z_]\w*(?:::\w+)*|\{[^}\n]*\}|[0-9!@&/\\,.;])",
+            // $#list starts with $: a variable, not a comment. \# because the editor reads rules ignoring whitespace,
+            // where # would start a comment in the pattern itself.
+            VariablePattern: @"(?:\$\#?|[@%])(?:[A-Za-z_]\w*(?:::\w+)*|\{[^}\n]*\}|[0-9!@&/\\,.;])",
             RunCommand: "perl \"{file}\"", InstallHint: "Install Perl: winget install StrawberryPerl.StrawberryPerl", FileNames: ["cpanfile"]),
         new("php", "PHP", ["php"], Highlighting: "PHP", RunCommand: "php \"{file}\"", InstallHint: "Install PHP from windows.php.net."),
         new("lua", "Lua", ["lua"], LineComment: "--",
