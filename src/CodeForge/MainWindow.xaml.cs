@@ -1689,7 +1689,8 @@ public partial class MainWindow : Window
         if (!ToolIsInstalled(template)) return;
         var output = Path.Combine(Path.GetTempPath(), "CodeForge", "build");
         Directory.CreateDirectory(output);
-        RunCommand(CommandTemplate.Expand(template, document.Path!, output), Path.GetDirectoryName(document.Path)!, $"Running {document.DisplayName}…", document.Language);
+        var file = document.Language.AnsiPaths ? NativeDebugging.ShortPath(document.Path!) : document.Path!;
+        RunCommand(CommandTemplate.Expand(template, file, output), Path.GetDirectoryName(file)!, $"Running {document.DisplayName}…", document.Language);
     }
 
     private Language? runningLanguage;
@@ -1738,7 +1739,8 @@ public partial class MainWindow : Window
         AppendOutput($"\n[Finished with exit code {ExitCodes.Describe(code)} in {seconds:0.00}s]\n");
         if (code is 9009 or 1 && runningLanguage?.InstallHint is { } hint && OutputText.Text.Contains("is not recognized"))
             AppendOutput($"A required tool wasn't found. {hint}\n");
-        diagnostics = DiagnosticParser.Parse(OutputText.Text);
+        // A Perl script run by its short path reports errors in it: the Error List names the file as the tabs do.
+        diagnostics = DiagnosticParser.Parse(OutputText.Text).Select(d => d with { File = NativeDebugging.LongPath(d.File) }).ToList();
         RefreshDiagnostics();
         if (testRun) ShowTestResults(TestResults.Parse(OutputText.Text));
         testRun = false;

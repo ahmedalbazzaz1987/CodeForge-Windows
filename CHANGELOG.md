@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.15
+
+- Ctrl+F5 runs a Perl script in a folder with an Arabic name (OneDrive's المستندات): Strawberry Perl opens files
+  through the system code page and answered "Can't open perl script … Invalid argument", so Kryndev runs it by its
+  short path. Errors it reports still point at the file as Solution Explorer names it.
+
 ## 0.12.14
 
 - Perl files are colored: 0.12.13's rule for Perl variables had a `#` (for `$#list`), which the editor reads as the

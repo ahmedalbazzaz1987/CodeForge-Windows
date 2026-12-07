@@ -3,6 +3,8 @@ namespace CodeForge.Core;
 /// <summary>A language CodeForge can highlight and (optionally) run.</summary>
 /// <param name="Highlighting">AvalonEdit's built-in definition, when it has one; otherwise one is made from the keywords.</param>
 /// <param name="VariablePattern">A regular expression for variables, colored apart (Perl's $name, @list, %hash).</param>
+/// <param name="AnsiPaths">The interpreter opens files through the system code page (Strawberry Perl): a file in a folder
+/// with other letters (an Arabic "Documents" folder) is run by its short 8.3 path, which it can open.</param>
 /// <param name="RunCommand">Command that runs a file. Placeholders: {file} {dir} {name} {out} (see <see cref="CommandTemplate"/>).</param>
 public sealed record Language(
     string Id, string Name, string[] Extensions,
@@ -12,7 +14,7 @@ public sealed record Language(
     string Strings = "\"'",
     bool CaseInsensitive = false,
     string? RunCommand = null, string? InstallHint = null,
-    string[]? FileNames = null, string? VariablePattern = null)
+    string[]? FileNames = null, string? VariablePattern = null, bool AnsiPaths = false)
 {
     public IEnumerable<string> KeywordList => Keywords.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     public IEnumerable<string> TypeList => Types.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -88,7 +90,7 @@ public static class Languages
             // $#list starts with $: a variable, not a comment. \# because the editor reads rules ignoring whitespace,
             // where # would start a comment in the pattern itself.
             VariablePattern: @"(?:\$\#?|[@%])(?:[A-Za-z_]\w*(?:::\w+)*|\{[^}\n]*\}|[0-9!@&/\\,.;])",
-            RunCommand: "perl \"{file}\"", InstallHint: "Install Perl: winget install StrawberryPerl.StrawberryPerl", FileNames: ["cpanfile"]),
+            RunCommand: "perl \"{file}\"", InstallHint: "Install Perl: winget install StrawberryPerl.StrawberryPerl", FileNames: ["cpanfile"], AnsiPaths: true),
         new("php", "PHP", ["php"], Highlighting: "PHP", RunCommand: "php \"{file}\"", InstallHint: "Install PHP from windows.php.net."),
         new("lua", "Lua", ["lua"], LineComment: "--",
             Keywords: "and break do else elseif end false for function goto if in local nil not or repeat return then true until while",
