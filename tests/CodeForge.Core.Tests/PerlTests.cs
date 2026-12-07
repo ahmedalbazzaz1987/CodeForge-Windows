@@ -102,7 +102,7 @@ public class PerlTests
         Assert.Equal("sub name {\n    my ($arg) = @_;\n    \n}", SnippetTemplate.PlainText(Snippets.ForLanguage("perl").First(s => s.Shortcut == "sub").Body));
         Assert.Equal(["Perl Snippets"], ToolboxCatalog.Groups("perl").Select(g => g.Name));
         Assert.Equal("foreach my $item (@items) {\n    \n}", ToolboxCatalog.Groups("perl")[0].Items.First(i => i.Name == "foreach").Expanded("").Text);
-        Assert.Equal(["perlnavigator-server"], LanguageServerSpecs.For("perl").First().NpmPackages);
+        Assert.Equal(["perlnavigator-server"], LanguageServerSpecs.For("perl").First().NpmPackages!);
         // Go to Definition without the server finds a sub in another file (Perl Navigator doesn't).
         var module = "package Shapes;\n\nsub circle_area {\n    return 1;\n}\n1;\n";
         Assert.Equal(module.IndexOf("circle_area", StringComparison.Ordinal), BasicIntelliSense.Declaration(module, "circle_area", Languages.ForFile("Shapes.pm")));
