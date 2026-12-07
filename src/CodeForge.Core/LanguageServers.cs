@@ -109,6 +109,8 @@ public static class LanguageServerSpecs
             DotNetTool: "fsautocomplete", DownloadSize: "about 60 MB",
             // Otherwise it waits for the client to pick a project (fsharp/workspaceLoad), as Ionide does.
             InitializationOptions: """{ "AutomaticWorkspaceInit": true }"""),
+        new("perlnavigator", "Perl Navigator", ["perl"], ["perlnavigator"], "Kryndev can install it for you (needs Node.js: winget install OpenJS.NodeJS.LTS, and Perl).",
+            Arguments: ["--stdio"], NpmPackages: ["perlnavigator-server"], DownloadSize: "about 50 MB"),
         new("gopls", "gopls", ["go"], ["gopls"], "Install it with: go install golang.org/x/tools/gopls@latest"),
         new("rust-analyzer", "rust-analyzer", ["rust"], ["rust-analyzer"], "Install it with: rustup component add rust-analyzer"),
         new("jdtls", "Eclipse JDT LS", ["java"], ["jdtls"], "Install Eclipse JDT LS from github.com/eclipse-jdtls/eclipse.jdt.ls and put jdtls on PATH."),
@@ -424,6 +426,8 @@ public sealed class LanguageClient(Action<Action> post)
     /// <summary>The server fills in an item's documentation when asked (completionItem/resolve).</summary>
     public bool ResolvesCompletions { get; private set; }
     public bool PullsDiagnostics { get; private set; }
+    /// <summary>The server can find references (Perl Navigator can't: asked anyway, it answered with an error).</summary>
+    public bool FindsReferences { get; private set; } = true;
     public bool IsRunning { get; private set; }
     /// <summary>Send file URIs unescaped (see <see cref="LanguageServerSpec.PlainUris"/>).</summary>
     public bool PlainUris { get; private set; }
@@ -442,8 +446,12 @@ public sealed class LanguageClient(Action<Action> post)
     private int nextId = 1;
     private int idleGeneration;
 
+    /// <summary>The project folder the server was started for.</summary>
+    private string? root;
+
     public bool Start(ServerLaunch launch, string root)
     {
+        this.root = root;
         var info = new ProcessStartInfo(launch.Executable)
         {
             UseShellExecute = false,
@@ -531,6 +539,7 @@ public sealed class LanguageClient(Action<Action> post)
             if (serverCapabilities?["completionProvider"]?["triggerCharacters"] is JsonArray characters)
                 TriggerCharacters = characters.Select(c => c?.ToString() ?? "").Where(c => c.Trim().Length > 0).ToHashSet();
             PullsDiagnostics = serverCapabilities?["diagnosticProvider"] != null;
+            FindsReferences = serverCapabilities?["referencesProvider"] is { } references && !(references is JsonValue flag && flag.TryGetValue<bool>(out var on) && !on);
             ResolvesCompletions = serverCapabilities?["completionProvider"]?["resolveProvider"]?.GetValue<bool>() == true;
             if (serverCapabilities?["signatureHelpProvider"] is JsonObject signatureHelp)
                 SignatureTriggerCharacters = ((signatureHelp["triggerCharacters"] as JsonArray)?.Select(c => c?.ToString() ?? "") ?? ["(", ","])
@@ -634,7 +643,8 @@ public sealed class LanguageClient(Action<Action> post)
             if (method == "workspace/configuration" && message["params"]?["items"] is JsonArray items)
                 result = new JsonArray(items.Select(_ => (JsonNode?)null).ToArray());
             else if (method == "workspace/workspaceFolders")
-                result = null;
+                // The project folder, as in `initialize`. Perl Navigator asks this to find the project's lib\ folder.
+                result = root == null ? null : new JsonArray(new JsonObject { ["uri"] = Uri(root), ["name"] = Path.GetFileName(root.TrimEnd('\\', '/')) });
             else if (method == "workspace/applyEdit")
                 // A command the server ran (a code action's) wants files changed.
                 result = new JsonObject { ["applied"] = EditRequested?.Invoke(LspResults.WorkspaceEdits(message["params"]?["edit"])) ?? false };

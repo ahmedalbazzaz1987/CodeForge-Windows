@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using CodeForge.Core;
 
 namespace CodeForge;
 
@@ -36,6 +37,16 @@ public sealed class Settings
     public Dictionary<string, List<int>> Bookmarks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Breakpoint lines per file (Debug ▸ Toggle Breakpoint, or a click in the margin).</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// The tabs each project had when it was last left, so opening it again brings them back (Visual Studio keeps them in
+    /// the solution's .vs folder). The settings file's copy is made case-insensitive, as Windows paths are.
+    /// </summary>
+    public Dictionary<string, ProjectTabs> ProjectFiles
+    {
+        get => projectFiles;
+        set => projectFiles = new Dictionary<string, ProjectTabs>(value, StringComparer.OrdinalIgnoreCase);
+    }
+    private Dictionary<string, ProjectTabs> projectFiles = new(StringComparer.OrdinalIgnoreCase);
     public double[]? WindowBounds { get; set; }
     public bool WindowMaximized { get; set; }
 

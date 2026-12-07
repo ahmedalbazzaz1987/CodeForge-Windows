@@ -66,6 +66,18 @@ public sealed record DebugConfiguration(string Adapter, string[] AdapterArgument
     /// </summary>
     public bool BreakpointsByName { get; init; }
     public string? SourceFolder { get; init; }
+    /// <summary>Where the adapter starts. Perl's adapter is the program itself, which looks for <c>use lib 'lib'</c> from there.</summary>
+    public string? WorkingDirectory { get; init; }
+    /// <summary>
+    /// The adapter is the program (Perl): after the connection, what it prints is the program's output, and what's typed
+    /// in the Output pane is its input.
+    /// </summary>
+    public bool AdapterIsProgram { get; init; }
+    /// <summary>
+    /// Paths go to the debugger in their short (8.3) form and come back long: Windows perl can't open a path with
+    /// letters outside the system's code page (an Arabic "Documents" folder).
+    /// </summary>
+    public bool ShortPaths { get; init; }
 }
 
 /// <summary>A frame of the call stack where the program is stopped.</summary>
@@ -106,7 +118,8 @@ public sealed class DebugAdapter(Action<Action> post)
     public string ErrorText { get { lock (gate) return errorText.ToString(); } }
     private readonly StringBuilder errorText = new();
 
-    public bool Start(string executable, IEnumerable<string> arguments, IDictionary<string, string>? environment, bool socket = false)
+    public bool Start(string executable, IEnumerable<string> arguments, IDictionary<string, string>? environment, bool socket = false,
+                      string? workingDirectory = null, bool isProgram = false)
     {
         var info = new ProcessStartInfo(executable)
         {
@@ -115,7 +128,11 @@ public sealed class DebugAdapter(Action<Action> post)
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = isProgram ? new UTF8Encoding(false) : null,
+            StandardErrorEncoding = isProgram ? new UTF8Encoding(false) : null,
         };
+        if (workingDirectory != null) info.WorkingDirectory = workingDirectory;
+        this.isProgram = isProgram;
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
         if (environment != null) foreach (var (key, value) in environment) info.Environment[key] = value;
         try
@@ -134,11 +151,14 @@ public sealed class DebugAdapter(Action<Action> post)
             try
             {
                 while ((count = await process.StandardError.ReadAsync(buffer)) > 0)
+                {
+                    if (isProgram && Connected) { Print(new string(buffer, 0, count), "stderr"); continue; }
                     lock (gate)
                     {
                         errorText.Append(buffer, 0, count);
                         if (errorText.Length > 8000) errorText.Remove(0, errorText.Length - 8000);
                     }
+                }
             }
             catch (Exception) { }
         });
@@ -168,8 +188,14 @@ public sealed class DebugAdapter(Action<Action> post)
                     }
                     foreach (var bytes in waiting) Send(bytes);
                     Read(stream);
+                    if (isProgram)
+                    {
+                        var chunk = new char[4096];
+                        int read;
+                        while ((read = await process.StandardOutput.ReadAsync(chunk)) > 0) Print(new string(chunk, 0, read), "stdout");
+                    }
                     // Keep reading stdout so the adapter never blocks on a full pipe.
-                    _ = process.StandardOutput.ReadToEndAsync();
+                    else _ = process.StandardOutput.ReadToEndAsync();
                     return;
                 }
             }
@@ -180,6 +206,23 @@ public sealed class DebugAdapter(Action<Action> post)
     }
 
     private readonly List<byte[]> queued = [];
+    private bool isProgram;
+    private bool Connected { get { lock (gate) return input != null; } }
+
+    /// <summary>What the program printed, as an output event (the adapter is the program: Perl).</summary>
+    private void Print(string text, string category) =>
+        post(() => Event?.Invoke("output", new JsonObject { ["category"] = category, ["output"] = text }));
+
+    /// <summary>A line typed in the Output pane, for the program (when the adapter is the program).</summary>
+    public void SendInput(string line)
+    {
+        try
+        {
+            process?.StandardInput.WriteLine(line);
+            process?.StandardInput.Flush();
+        }
+        catch (Exception) { }
+    }
 
     /// <summary>"DAP server listening at: 127.0.0.1:52123" (Delve) → the host and port.</summary>
     public static (string Host, int Port)? ListeningAddress(string line)
@@ -325,7 +368,8 @@ public sealed class DebugSession
             }
             SetState(DebugState.Ended);
         };
-        if (!adapter.Start(Configuration.Adapter, Configuration.AdapterArguments, Configuration.Environment, Configuration.UsesSocket)) return false;
+        if (!adapter.Start(Configuration.Adapter, Configuration.AdapterArguments, Configuration.Environment, Configuration.UsesSocket,
+                           Configuration.WorkingDirectory, Configuration.AdapterIsProgram)) return false;
         adapter.Request("initialize", new JsonObject
         {
             ["clientID"] = "codeforge", ["clientName"] = "Kryndev", ["adapterID"] = Configuration.AdapterId,
@@ -405,6 +449,7 @@ public sealed class DebugSession
     /// <summary>A frame's file as the adapter names it, or the project's file with that name when the path doesn't exist.</summary>
     private string? SourceFile(string? path)
     {
+        if (path != null && Configuration.ShortPaths) path = NativeDebugging.LongPath(path);
         if (path == null || File.Exists(path) || Configuration.SourceFolder is not { } folder) return path;
         var name = Path.GetFileName(path.Replace('/', '\\'));
         try
@@ -419,7 +464,8 @@ public sealed class DebugSession
         if (State == DebugState.Ended) return;
         // Only files that still exist, of a kind the debugger reads: anything else only adds "pending" lines to Output.
         if (!File.Exists(file) || (Configuration.SourceExtensions is { } kinds && !kinds.Contains(Path.GetExtension(file).ToLowerInvariant()))) return;
-        var path = Configuration.BreakpointsByName && file.Any(c => c > 127) ? Path.GetFileName(file) : file;
+        var path = Configuration.BreakpointsByName && file.Any(c => c > 127) ? Path.GetFileName(file)
+                 : Configuration.ShortPaths ? NativeDebugging.ShortPath(file) : file;
         adapter.Request("setBreakpoints", new JsonObject
         {
             ["source"] = new JsonObject { ["path"] = path, ["name"] = Path.GetFileName(file) },
@@ -487,6 +533,12 @@ public sealed class DebugSession
         adapter.Request("disconnect", new JsonObject { ["terminateDebuggee"] = true });
         Task.Delay(1000).ContinueWith(_ => adapter.Terminate());
         SetState(DebugState.Ended);
+    }
+
+    /// <summary>A line typed in the Output pane: the program's input, when the adapter is the program (Perl).</summary>
+    public void SendInput(string line)
+    {
+        if (Configuration.AdapterIsProgram && State != DebugState.Ended) adapter.SendInput(line);
     }
 }
 
@@ -610,6 +662,21 @@ public static class DebugTools
             ["stopOnEntry"] = false, ["outputMode"] = "remote",
         })
         { UsesSocket = true, SourceExtensions = [".go"], SourceFolder = folder };
+
+    /// <summary>
+    /// A Perl script under <c>perl -d</c> with Kryndev's own debugger module (see <see cref="PerlDebugger"/>), started in
+    /// the project folder so <c>use lib 'lib'</c> finds the project's modules.
+    /// </summary>
+    public static DebugConfiguration Perl(string perl, string module, string file, string folder) =>
+        new(perl, ["-d", NativeDebugging.ShortPath(file)], "perl", new JsonObject
+        {
+            ["type"] = "perl", ["request"] = "launch", ["program"] = file, ["cwd"] = folder, ["stopOnEntry"] = false,
+        })
+        {
+            Environment = PerlDebugger.Environment(NativeDebugging.ShortPath(module)),
+            UsesSocket = true, AdapterIsProgram = true, ShortPaths = true, WorkingDirectory = NativeDebugging.ShortPath(folder),
+            SourceExtensions = [".pl", ".pm", ".t", ".cgi"], SourceFolder = folder,
+        };
 }
 
 /// <summary>How to build a compiled program with debug information, and where the program ends up.</summary>
@@ -703,6 +770,8 @@ public static class NativeDebugging
         {
             "lldb-dap" => [Path.Combine(programFiles, "LLVM", "bin", "lldb-dap.exe")],
             "dlv" => [Path.Combine(home, "go", "bin", "dlv.exe")],
+            // Strawberry Perl, then the perl that comes with Git for Windows (it has everything the debugger needs).
+            "perl" => [@"C:\Strawberry\perl\bin\perl.exe", Path.Combine(programFiles, "Git", "usr", "bin", "perl.exe")],
             _ => [],
         };
         return places.FirstOrDefault(File.Exists);
@@ -716,6 +785,18 @@ public static class NativeDebugging
         var length = GetShortPathName(path, buffer, buffer.Capacity);
         return length > 0 && length < buffer.Capacity ? buffer.ToString() : path;
     }
+
+    /// <summary>A short (8.3) path back in its long form, as Solution Explorer and the tabs name the file.</summary>
+    public static string LongPath(string path)
+    {
+        if (!OperatingSystem.IsWindows() || !path.Contains('~')) return path;
+        var buffer = new StringBuilder(1024);
+        var length = GetLongPathName(path, buffer, buffer.Capacity);
+        return length > 0 && length < buffer.Capacity ? buffer.ToString() : path;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "GetLongPathNameW")]
+    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, int bufferLength);
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, EntryPoint = "GetShortPathNameW")]
     private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, int bufferLength);

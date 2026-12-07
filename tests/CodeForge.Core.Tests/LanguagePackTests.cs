@@ -319,7 +319,7 @@ public class ToolboxCoverageTests
     [Fact]
     public void ProgrammingLanguagesHaveToolboxItems()
     {
-        foreach (var language in new[] { "php", "sql", "fsharp", "objc", "kotlin", "ruby", "shell", "lua" })
+        foreach (var language in new[] { "php", "sql", "fsharp", "objc", "kotlin", "ruby", "perl", "shell", "lua" })
             Assert.NotEmpty(ToolboxCatalog.Groups(language));
         Assert.Equal(["PHP Snippets", "Laravel"], ToolboxCatalog.Groups("php").Select(g => g.Name));
         var foreachItem = ToolboxCatalog.Groups("php")[0].Items.First(i => i.Name == "foreach");

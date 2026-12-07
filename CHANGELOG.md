@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.13
+
+- Perl, as in the Mac version: colors (variables like `$name`, `@list`, `%hash` stand out), Class View and the
+  navigation bar (packages and subs), snippets and a Toolbox, Ctrl+F5 runs the script, the Error List reads perl's
+  errors and warnings, Run All Tests uses `prove` for a `t\` folder, and IntelliSense comes from Perl Navigator
+  (installed with npm, about 50 MB, when you open a Perl file and agree). Perl itself: Strawberry Perl
+  (`winget install StrawberryPerl.StrawberryPerl`).
+- Go to Definition (F12) finds a sub in the project's other files (`lib\Shapes.pm`) when the language server finds
+  nothing: Perl Navigator doesn't. Find All References searches the project when the server can't find references.
+- Debugging Perl (F5): breakpoints, Step Over/Into/Out, Pause, Locals (including `@_`), Call Stack and evaluating
+  expressions, with Kryndev's own debugger module (it uses only what comes with Perl: nothing to install). It works
+  with Strawberry Perl or the perl that comes with Git for Windows, in folders with Arabic names too, and what you type
+  in the Output pane is the program's input.
+- Each project remembers its tabs: opening it again brings back the files you had open and the one you were on. The
+  first time, its main file opens (Program.cs, main.py, main.pl, index.html…, else the first script, else the README),
+  as Visual Studio opens a solution's Program.cs.
+
 ## 0.12.12
 
 - Open recent on the Start Page shows what happened: the project you pick moves to the top, marked "(open)", with a

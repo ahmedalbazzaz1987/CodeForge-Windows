@@ -548,11 +548,18 @@ public sealed class IntelliSense
             Flush(document);
             session.Definition(at, locations =>
             {
+                // A server that finds nothing isn't the last word: Perl Navigator doesn't find subs in the project's other
+                // files (lib\Shapes.pm), which the search below does.
                 if (locations.FirstOrDefault() is { } location) OpenLocation(location.Path, location.Line, location.Column);
-                else Status($"No definition found for “{word.Text}”");
+                else DefinitionWithoutServer(document, at, word.Text);
             });
             return;
         }
+        DefinitionWithoutServer(document, at, word.Text);
+    }
+
+    private void DefinitionWithoutServer(EditorDocument document, int at, string name)
+    {
         // Without a server: a declaration of the name in this file, then in the project's files of this language.
         // VB.NET: members of .NET and project types, locals, then declarations anywhere in the project.
         if (DotNetIntelliSense.Supports(document.Language.Id) && SymbolsFor(document) is { } known &&
@@ -561,7 +568,7 @@ public sealed class IntelliSense
             if (definition.Path == null && document.Path is { } here2) { OpenLocation(here2, definition.Line, null); return; }
             if (definition.Path != null) { OpenLocation(definition.Path, definition.Line, null); return; }
         }
-        if (BasicIntelliSense.Declaration(document.Editor.Text, word.Text, document.Language) is { } here && document.Path is { } path)
+        if (BasicIntelliSense.Declaration(document.Editor.Text, name, document.Language) is { } here && document.Path is { } path)
         {
             var location = document.Editor.Document.GetLocation(here);
             OpenLocation(path, location.Line, location.Column);
@@ -570,14 +577,14 @@ public sealed class IntelliSense
         foreach (var file in ProjectFiles(document.Language))
         {
             if (SamePath(file, document.Path) || FileSearch.ReadText(file) is not { } text) continue;
-            if (BasicIntelliSense.Declaration(text, word.Text, document.Language) is { } found)
+            if (BasicIntelliSense.Declaration(text, name, document.Language) is { } found)
             {
                 var (line, character) = new TextLines(text).Position(found);
                 OpenLocation(file, line + 1, character + 1);
                 return;
             }
         }
-        Status($"No definition found for “{word.Text}”");
+        Status($"No definition found for “{name}”");
     }
 
     public void FindAllReferences(EditorDocument? document)
@@ -585,7 +592,8 @@ public sealed class IntelliSense
         if (document == null) return;
         var at = document.Editor.CaretOffset;
         if (WordAt(document.Editor.Text, at) is not { } word) { Status("Put the caret on a name first"); return; }
-        if (sessions.TryGetValue(document, out var session))
+        // A server that can't find references (Perl Navigator) leaves it to the search below.
+        if (sessions.TryGetValue(document, out var session) && session.Client.FindsReferences)
         {
             Flush(document);
             Status($"Finding references to “{word.Text}”…");

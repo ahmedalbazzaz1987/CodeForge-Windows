@@ -400,7 +400,9 @@ public partial class MainWindow : Window
         {
             if (e.Key != Key.Enter) return;
             AppendOutput(OutputInput.Text + "\n");
-            runner.Send(OutputInput.Text);
+            // Perl's debugger is the program itself: what's typed goes to it.
+            if (debugSession != null) debugSession.SendInput(OutputInput.Text);
+            else runner.Send(OutputInput.Text);
             OutputInput.Clear();
         };
         runner.Output += (text, _) =>
@@ -489,7 +491,8 @@ public partial class MainWindow : Window
         {
             var files = settings.OpenFiles.ToList();
             var selected = settings.SelectedFile;
-            if (settings.Workspace is { } folder && Directory.Exists(folder)) SetWorkspace(folder);
+            // The session's own tabs, below, not the project's remembered ones.
+            if (settings.Workspace is { } folder && Directory.Exists(folder)) SetWorkspace(folder, restoreFiles: false);
             foreach (var file in files)
             {
                 if (file.StartsWith("design:") && File.Exists(file[7..])) OpenDesigner(file[7..]);
@@ -509,6 +512,8 @@ public partial class MainWindow : Window
         foreach (var document in documents) StoreBookmarks(document);
         settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).Concat(designers.Select(d => "design:" + d.CodePath)).ToList();
         settings.SelectedFile = Current?.Path ?? (CurrentDesigner != null ? "design:" + CurrentDesigner.CodePath : null);
+        // While a project's tabs close one by one, its remembered tabs stay as they were before closing.
+        if (workspace != null && !leavingProject) ProjectSession.Remember(settings.ProjectFiles, workspace, settings.OpenFiles, settings.SelectedFile, DateTime.UtcNow);
         settings.WindowMaximized = WindowState == WindowState.Maximized;
         settings.HtmlDesignMode = HtmlDesignHost.LastMode.ToString();
         if (WindowState == WindowState.Normal) settings.WindowBounds = [Left, Top, Width, Height];
@@ -560,10 +565,16 @@ public partial class MainWindow : Window
 
     // MARK: Workspace and Solution Explorer
 
-    public void SetWorkspace(string? folder)
+    /// <summary>
+    /// Opens <paramref name="folder"/> as the project (null closes it). <paramref name="restoreFiles"/>: reopen the tabs
+    /// it had last time, or the first time its main file; not when the app reopens its last session (that has its own
+    /// tabs) or for a new project (that opens its template's file).
+    /// </summary>
+    public void SetWorkspace(string? folder, bool restoreFiles = true)
     {
         // Also when no folder was open: files opened on their own don't carry over into a project.
-        if ((workspace != null || folder != null) && !SamePath(workspace, folder) && !CloseProject(workspace)) return;
+        var changed = !SamePath(workspace, folder);
+        if ((workspace != null || folder != null) && changed && !CloseProject(workspace)) return;
         workspace = folder;
         if (folder != null)
         {
@@ -574,6 +585,7 @@ public partial class MainWindow : Window
         ReloadExplorer();
         UpdateChrome();
         UpdateBranch();
+        if (folder != null && restoreFiles && changed && OpenTabs == 0) ReopenFiles(folder);
         SaveSession();
         // The Start Page shows the project now open (opened from its own Open recent list, it looked as if nothing happened).
         if (OpenTabs == 0) StartPageView.Fill(StartPage, this);
@@ -589,6 +601,30 @@ public partial class MainWindow : Window
         var designersInside = designers.ToList();
         var documentsInside = documents.ToList();
         if (!designersInside.All(ConfirmDiscard) || !documentsInside.All(ConfirmDiscard)) return false;
+        SaveSession();   // remembers the project's tabs, to bring back when it's opened again
+        leavingProject = true;
+        try { CloseProjectItems(folder, designersInside, documentsInside); }
+        finally { leavingProject = false; }
+        return true;
+    }
+
+    private bool leavingProject;
+
+    /// <summary>The tabs <paramref name="folder"/> had last time, or the first time its main file (see <see cref="ProjectSession"/>).</summary>
+    private void ReopenFiles(string folder)
+    {
+        var (files, selected) = ProjectSession.FilesToOpen(settings.ProjectFiles, folder);
+        foreach (var file in files)
+        {
+            if (file.StartsWith("design:")) OpenDesigner(file[7..]);
+            else OpenPath(file);
+        }
+        if (selected?.StartsWith("design:") == true && designers.FirstOrDefault(d => SamePath(d.CodePath, selected[7..])) is { } form) SelectTab(form);
+        else if (selected != null && documents.FirstOrDefault(d => SamePath(d.Path, selected)) is { } document) Select(document);
+    }
+
+    private void CloseProjectItems(string? folder, List<DesignerDocument> designersInside, List<EditorDocument> documentsInside)
+    {
         runner.Stop();
         if (folder != null) intelliSense.CloseFolder(folder);
         foreach (var designer in designersInside) RemoveDesigner(designer);
@@ -604,7 +640,6 @@ public partial class MainWindow : Window
         TaskListSummary.Text = "";
         TaskListTab.Header = "Task List";
         StatusText.Text = "";
-        return true;
     }
 
     private void ReloadExplorer()
@@ -1261,6 +1296,11 @@ public partial class MainWindow : Window
             StartPythonDebugging(document);
             return;
         }
+        if (CustomRunCommand == null && ProjectRunPlan() == null && Current is { Language.Id: "perl" } perlDocument)
+        {
+            StartPerlDebugging(perlDocument);
+            return;
+        }
         if (CustomRunCommand == null && NativeBuild() is { } build)
         {
             StartNativeDebugging(build);
@@ -1403,6 +1443,22 @@ public partial class MainWindow : Window
         afterRun = Launch;
         RunCommand($"{CommandTemplate.Quote(python)} -m pip install --disable-pip-version-check --upgrade --target {CommandTemplate.Quote(debugpy)} debugpy",
                    folder, "Installing the Python debugger…");
+    }
+
+    /// <summary>Perl runs under <c>perl -d</c> with Kryndev's own debugger module: nothing to install.</summary>
+    private void StartPerlDebugging(EditorDocument document)
+    {
+        if (document.Path == null && !SaveAs(document)) return;
+        SaveAll();
+        PathVariable.Refresh();
+        if (NativeDebugging.Find("perl", name => ToolCheck.Find(name)) is not { } perl)
+        {
+            ShowError("Perl wasn't found", "Kryndev debugs Perl with perl itself. Install Strawberry Perl (winget install StrawberryPerl.StrawberryPerl) or Git for Windows, then try again.");
+            return;
+        }
+        var file = document.Path!;
+        var folder = workspace != null && file.StartsWith(workspace, StringComparison.OrdinalIgnoreCase) ? workspace : Path.GetDirectoryName(file)!;
+        StartSession(DebugTools.Perl(perl, PerlDebugger.Install(DebuggerFolder("perl-debugger")), file, folder), Path.GetFileName(file));
     }
 
     private void StartSession(DebugConfiguration configuration, string title)
@@ -2107,7 +2163,7 @@ public partial class MainWindow : Window
             if (Directory.Exists(folder)) { ShowError($"“{name}” already exists", "Choose a different name or location."); return; }
             afterRun = () =>
             {
-                SetWorkspace(folder);
+                SetWorkspace(folder, restoreFiles: false);
                 OpenPath(Path.Combine(folder, template.MainFile.Replace('/', '\\')));
             };
             RunCommand(command, location, $"Creating {template.Name}…", Languages.ById("csharp"));
@@ -2116,7 +2172,7 @@ public partial class MainWindow : Window
         try
         {
             var created = ProjectTemplates.Create(template, name, location);
-            SetWorkspace(created);
+            SetWorkspace(created, restoreFiles: false);
             OpenPath(Path.Combine(created, template.MainFile));
         }
         catch (Exception error) { ShowError("Couldn't create the project", error.Message); }

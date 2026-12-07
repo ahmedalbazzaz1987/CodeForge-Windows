@@ -52,6 +52,13 @@ public static partial class DiagnosticParser
     [GeneratedRegex(@"^\s+at .+ in (.+):line (\d+)\s*$")]
     private static partial Regex DotNetFrame();
 
+    /// <summary>Perl: "syntax error at hello.pl line 3, near …", "Died at C:\p\run.pl line 7." (and prove's "at t/a.t line 5.").</summary>
+    [GeneratedRegex(@"^#?\s*(.*?)\s*\bat (\S+\.(?:pl|pm|t|cgi)) line (\d+)(.*)$")]
+    private static partial Regex Perl();
+
+    [GeneratedRegex(@"^#\s+Failed test\s*(.*?)\s*$")]
+    private static partial Regex PerlFailedTest();
+
     public static List<Diagnostic> Parse(string output)
     {
         var results = new List<Diagnostic>();
@@ -65,6 +72,7 @@ public static partial class DiagnosticParser
         (string File, int Line)? pendingFrame = null;   // last Python/Node location, waiting for its exception line
         string? pendingDotNet = null;                    // a .NET exception or failed test, waiting for its first frame with a file
         var testMessageNext = false;
+        string? perlTest = null;                         // prove's "Failed test 'name'", waiting for its "at file line N."
 
         foreach (var raw in output.Split('\n'))
         {
@@ -83,6 +91,31 @@ public static partial class DiagnosticParser
             {
                 Add(new Diagnostic(Severity.Error, pendingDotNet, match.Groups[1].Value, int.Parse(match.Groups[2].Value)));
                 pendingDotNet = null;
+                continue;
+            }
+            if ((match = PerlFailedTest().Match(line)).Success)
+            {
+                var name = match.Groups[1].Value.Trim('\'', '"');
+                if (name.StartsWith("at ") && Perl().Match(line) is { Success: true } at)   // an unnamed test: one line
+                {
+                    Add(new Diagnostic(Severity.Error, "Test failed", at.Groups[2].Value, int.Parse(at.Groups[3].Value)));
+                    continue;
+                }
+                perlTest = name.Length == 0 ? "Test failed" : "Test failed: " + name;
+                continue;
+            }
+            if ((match = Perl().Match(line)).Success)
+            {
+                // "syntax error at hello.pl line 3, near "x"" → "syntax error, near "x""; a bare "at t/a.t line 5." ends a failed test.
+                var said = match.Groups[1].Value;
+                var rest = match.Groups[4].Value.Trim(' ', '.');
+                var message = perlTest ?? said + (rest.Length == 0 ? "" : rest.StartsWith(',') ? rest : " " + rest);
+                perlTest = null;
+                if (message.Length > 0)
+                {
+                    var warning = new[] { "Use of uninitialized", "Useless use", "Name \"", "Scalar value", "Possible " }.Any(said.StartsWith);
+                    Add(new Diagnostic(warning ? Severity.Warning : Severity.Error, message, match.Groups[2].Value, int.Parse(match.Groups[3].Value)));
+                }
                 continue;
             }
             if ((match = RustHeader().Match(line)).Success)

@@ -39,6 +39,7 @@ public static class ToolboxCatalog
         "objc" => [ObjectiveC, C],
         "kotlin" => [Kotlin],
         "ruby" => [Ruby],
+        "perl" => [Perl],
         "shell" => [Shell],
         "lua" => [Lua],
         _ => [],
@@ -201,6 +202,18 @@ public static class ToolboxCatalog
         new("each", "", "$0items.each do |item|\nend"),
         new("begin…rescue", "", "begin\n  $0\nrescue StandardError => e\n  puts e.message\nend"),
         new("puts", "", "puts \"$0\""),
+    ]);
+
+    static readonly ToolboxGroup Perl = new("Perl Snippets",
+    [
+        new("Script", "", "#!/usr/bin/env perl\nuse strict;\nuse warnings;\n\n$0"),
+        new("sub", "", "sub $0name {\n    my (@args) = @_;\n}"),
+        new("if", "", "if ($0condition) {\n}"),
+        new("foreach", "", "foreach my $item (@items) {\n    $0\n}"),
+        new("Hash", "", "my %$0hash = (\n    key => 'value',\n);"),
+        new("Read a file", "", "open(my $fh, '<', 'file.txt') or die \"Can't open: $!\";\nwhile (my $line = <$fh>) {\n    chomp $line;\n    $0\n}\nclose($fh);"),
+        new("eval…die", "", "eval {\n    $0\n    1;\n} or do {\n    warn \"Failed: $@\";\n};"),
+        new("print", "", "print \"$0\\n\";"),
     ]);
 
     static readonly ToolboxGroup Shell = new("Shell Snippets",

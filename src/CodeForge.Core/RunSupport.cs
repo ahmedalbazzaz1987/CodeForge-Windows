@@ -55,6 +55,8 @@ public static class ToolCheck
         ["g++"] = "Install a C++ compiler, for example: winget install MSYS2.MSYS2 (then pacman -S mingw-w64-ucrt-x86_64-gcc)",
         ["cmake"] = "Install CMake: winget install Kitware.CMake",
         ["ruby"] = "Install Ruby: winget install RubyInstallerTeam.Ruby.3.3",
+        ["perl"] = "Install Perl: winget install StrawberryPerl.StrawberryPerl",
+        ["prove"] = "Install Perl: winget install StrawberryPerl.StrawberryPerl",
         ["php"] = "Install PHP from windows.php.net.",
         ["swift"] = "Install Swift for Windows from swift.org.",
         ["bash"] = "Install Git for Windows (it includes bash): winget install Git.Git",

@@ -51,7 +51,7 @@ public sealed record CodeSymbol(string Name, SymbolKind Kind, string? Container,
 public static class SymbolParser
 {
     private static readonly HashSet<string> Supported =
-        ["vb", "csharp", "python", "javascript", "typescript", "swift", "java", "kotlin", "go", "rust", "cpp", "c", "objc", "php", "fsharp"];
+        ["vb", "csharp", "python", "javascript", "typescript", "swift", "java", "kotlin", "go", "rust", "cpp", "c", "objc", "php", "fsharp", "perl"];
 
     public static bool Supports(string languageId) => Supported.Contains(languageId);
 
@@ -240,6 +240,7 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
         "kotlin" => @"^(?:(?:public|private|internal|protected|open|abstract|data|sealed|enum|inner|annotation)\s+)*(class|interface|object)\s+(\w+)",
         "javascript" or "typescript" => @"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(class|interface|enum|namespace)\s+(\w+)",
         "php" => @"^(?:(?:abstract|final)\s+)?(class|interface|trait|enum)\s+(\w+)",
+        "perl" => @"^(package)\s+([\w:]+)\s*\{",
         "cpp" or "c" or "objc" => @"^(?:typedef\s+)?(class|struct|enum|union|namespace|@interface|@implementation|@protocol)\s+(\w+)(?!\s*;)",
         _ => @"^(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|ref|unsafe|file|final|new)\s+)*(class|struct|interface|enum|record(?:\s+struct|\s+class)?|namespace)\s+([\w.]+)",
     };
@@ -251,6 +252,7 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
         "rust" => @"^(?:pub(?:\([^)]*\))?\s+)?(?:const\s+|async\s+|unsafe\s+|extern\s+""C""\s+)*fn\s+(\w+)",
         "kotlin" => @"^(?:(?:public|private|internal|protected|open|override|abstract|suspend|inline|operator)\s+)*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)",
         "php" => @"^(?:(?:public|private|protected|static|abstract|final)\s+)*function\s+(\w+)",
+        "perl" => @"^sub\s+(\w+)",
         "javascript" or "typescript" =>
             @"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s*\*?\s*(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|\w+\s*=>)|(?:(?:public|private|protected|static|readonly|async|get|set|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|new|else)\b)(\w+)\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{)",
         _ => @"^(?:(?:public|private|protected|internal|static|async|override|virtual|sealed|abstract|partial|unsafe|extern|new|final|synchronized|native|default|inline|constexpr|explicit)\s+)*(?!(?:if|for|foreach|while|switch|catch|using|lock|return|new|else|throw|await|yield|case|delete|sizeof|typeof)\b)(?:[\w<>\[\],.?:*&~]+\s+)+?[*&]?(~?\w+)\s*\(.*$",
@@ -294,6 +296,14 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
                     result.Add(new CodeSymbol(name, kind, typeScope?.Name, ns.Length == 0 ? null : ns, SymbolParser.Trimmed(original[line]), type, isShared, line + 1, path));
                 }
 
+                // Perl's `package Name;` runs to the next package or the end of the file: the subs after it are its methods.
+                if (languageId == "perl" && atTypeLevel && Regex.Match(text, @"^package\s+([\w:]+)\s*;") is { Success: true } package)
+                {
+                    scopes.RemoveAll(s => s.Depth == depth && s.Kind == SymbolKind.Class);
+                    result.Add(new CodeSymbol(package.Groups[1].Value, SymbolKind.Class, null, null, SymbolParser.Trimmed(original[line]), null, false, line + 1, path));
+                    scopes.Add((package.Groups[1].Value, SymbolKind.Class, depth));
+                    continue;
+                }
                 if (atTypeLevel && typeRegex.Match(text) is { Success: true } typeMatch)
                 {
                     var keyword = typeMatch.Groups[1].Value;
@@ -337,7 +347,8 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
                     var name = groups.LastOrDefault() ?? "";
                     if (languageId == "swift" && groups.FirstOrDefault() == "init") name = "init";
                     if (name.StartsWith("func ")) name = name[5..];
-                    var isConstructor = name == typeScope?.Name || name is "init" or "constructor" or "__construct";
+                    var isConstructor = name == typeScope?.Name || name is "init" or "constructor" or "__construct"
+                        || (languageId == "perl" && name == "new" && typeScope != null);
                     var kind = isConstructor ? SymbolKind.Constructor : typeScope == null ? SymbolKind.Function : SymbolKind.Method;
                     Add(name, kind, ReturnType(text, name));
                     if (opens > closes) bodyDepth = depth;
@@ -377,6 +388,8 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
         }
         switch (languageId)
         {
+            case "perl":
+                return null;   // `use strict;` isn't a field
             case "swift" or "kotlin":
                 if (First(@"^(?:(?:@\w+(?:\([^)]*\))?|public|private|fileprivate|internal|open|static|class|lazy|weak|unowned|final|override|nonisolated|const|lateinit)\s+)*(?:let|var|val)\s+(\w+)(?:\s*:\s*([^={]+))?") is not { } swift) return null;
                 return (swift[0], swift[1].Length == 0 ? null : swift[1].Trim(), text.Contains('{'));
@@ -408,7 +421,7 @@ internal sealed class BraceParser(string languageId, string[] lines, string[] or
                 return Regex.Match(text, @"->\s*([^{]+)") is { Success: true } arrow ? arrow.Groups[1].Value.Trim() : null;
             case "kotlin" or "typescript":
                 return Regex.Match(text, @"\)\s*:\s*([^{=]+)") is { Success: true } colon ? colon.Groups[1].Value.Trim() : null;
-            case "go" or "javascript" or "php":
+            case "go" or "javascript" or "php" or "perl":
                 return null;
             default:
                 // `public static int Add(` → "int"

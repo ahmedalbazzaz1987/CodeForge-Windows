@@ -97,6 +97,8 @@ public static partial class BuildSystem
         // Laravel runs PHPUnit through artisan; other PHP projects through Composer's phpunit.
         if (names.Contains("artisan") && names.Contains("composer.json")) return "php artisan test --without-tty";
         if (names.Contains("phpunit.xml") || names.Contains("phpunit.xml.dist")) return @"vendor\bin\phpunit";
+        // Perl: test scripts (.t) in t\, run with prove; -l finds the project's own modules in lib\.
+        if (Directory.Exists(Path.Combine(folder, "t")) && Directory.GetFiles(Path.Combine(folder, "t"), "*.t").Length > 0) return "prove -lv t";
         if (Directory.Exists(Path.Combine(folder, "tests")) || names.Any(n => n.StartsWith("test_") && n.EndsWith(".py")))
             // pytest when it's installed, otherwise unittest, which comes with Python. (cmd checks the import's exit
             // code with "if errorlevel"; "pytest || unittest" would run failing tests a second time.)

@@ -2,6 +2,7 @@ namespace CodeForge.Core;
 
 /// <summary>A language CodeForge can highlight and (optionally) run.</summary>
 /// <param name="Highlighting">AvalonEdit's built-in definition, when it has one; otherwise one is made from the keywords.</param>
+/// <param name="VariablePattern">A regular expression for variables, colored apart (Perl's $name, @list, %hash).</param>
 /// <param name="RunCommand">Command that runs a file. Placeholders: {file} {dir} {name} {out} (see <see cref="CommandTemplate"/>).</param>
 public sealed record Language(
     string Id, string Name, string[] Extensions,
@@ -11,7 +12,7 @@ public sealed record Language(
     string Strings = "\"'",
     bool CaseInsensitive = false,
     string? RunCommand = null, string? InstallHint = null,
-    string[]? FileNames = null)
+    string[]? FileNames = null, string? VariablePattern = null)
 {
     public IEnumerable<string> KeywordList => Keywords.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     public IEnumerable<string> TypeList => Types.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -79,6 +80,14 @@ public static class Languages
             Keywords: "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo " +
                       "rescue retry return self super then true undef unless until when while yield require attr_accessor puts",
             RunCommand: "ruby \"{file}\"", InstallHint: "Install Ruby: winget install RubyInstallerTeam.Ruby.3.3", FileNames: ["Gemfile", "Rakefile"]),
+        new("perl", "Perl", ["pl", "pm", "t", "cgi"], LineComment: "#", BlockStart: "=pod", BlockEnd: "=cut",
+            Keywords: "__DATA__ __END__ __FILE__ __LINE__ __PACKAGE__ and bless chomp chop close continue defined delete die do each else elsif eq eval " +
+                      "exists exit for foreach ge grep gt if join keys last le local lt map my ne next no not open or our package pop print printf push " +
+                      "qw redo ref require return reverse say scalar shift sort splice split sprintf state sub undef unless unshift until use values " +
+                      "wantarray warn while xor",
+            // $#list starts with $: a variable, not a comment.
+            VariablePattern: @"(?:\$#?|[@%])(?:[A-Za-z_]\w*(?:::\w+)*|\{[^}\n]*\}|[0-9!@&/\\,.;])",
+            RunCommand: "perl \"{file}\"", InstallHint: "Install Perl: winget install StrawberryPerl.StrawberryPerl", FileNames: ["cpanfile"]),
         new("php", "PHP", ["php"], Highlighting: "PHP", RunCommand: "php \"{file}\"", InstallHint: "Install PHP from windows.php.net."),
         new("lua", "Lua", ["lua"], LineComment: "--",
             Keywords: "and break do else elseif end false for function goto if in local nil not or repeat return then true until while",

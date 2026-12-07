@@ -160,7 +160,11 @@ public static partial class Highlighting
         xml.Append($"""<SyntaxDefinition name="{Escape(language.Name)}" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">""");
         xml.Append($"""<Color name="Comment" foreground="{colors.Comment}"/><Color name="String" foreground="{colors.String}"/>""");
         xml.Append($"""<Color name="Keyword" foreground="{colors.Keyword}"/><Color name="Type" foreground="{colors.Type}"/><Color name="Number" foreground="{colors.Number}"/>""");
+        xml.Append($"""<Color name="Variable" foreground="{colors.Function}"/>""");
         xml.Append($"""<RuleSet ignoreCase="{(language.CaseInsensitive ? "true" : "false")}">""");
+        // Before the comment span: a variable that starts earlier on the line wins ($#list isn't a comment).
+        if (language.VariablePattern != null)
+            xml.Append($"""<Rule color="Variable">{Escape(language.VariablePattern)}</Rule>""");
         if (language.LineComment != null)
             xml.Append($"""<Span color="Comment"><Begin>{Escape(Regex.Escape(language.LineComment))}</Begin></Span>""");
         if (language.BlockStart != null && language.BlockEnd != null)

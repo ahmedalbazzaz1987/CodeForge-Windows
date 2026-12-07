@@ -217,6 +217,13 @@ public static class Snippets
         new("struct", "Struct", "rust", "struct ${1:Name} {\n    ${2:id}: ${3:u32},\n}$0"),
         new("match", "match", "rust", "match ${1:value} {\n    Some(${2:item}) => {}\n    None => {}\n}$0"),
         new("pl", "println!", "rust", "println!(\"{}\", $1);$0"),
+        // perl
+        new("script", "Script", "perl", "#!/usr/bin/env perl\nuse strict;\nuse warnings;\n\n$0"),
+        new("sub", "Subroutine", "perl", "sub ${1:name} {\n    my (${2:$arg}) = @_;\n    $0\n}"),
+        new("foreach", "foreach", "perl", "foreach my ${1:$item} (${2:@items}) {\n    $0\n}"),
+        new("if", "if", "perl", "if (${1:condition}) {\n    $0\n}"),
+        new("open", "Read a file", "perl", "open(my $fh, '<', ${1:'file.txt'}) or die \"Can't open: $!\";\nwhile (my $line = <$fh>) {\n    chomp $line;\n    $0\n}\nclose($fh);"),
+        new("package", "Package", "perl", "package ${1:Name};\nuse strict;\nuse warnings;\n\nsub new {\n    my ($class, %args) = @_;\n    return bless { %args }, $class;\n}\n$0\n1;"),
         // html
         new("html5", "HTML5 page", "html", "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>${1:Page}</title>\n</head>\n<body>\n    $0\n</body>\n</html>"),
         new("div", "div", "html", "<div>$0</div>"),
