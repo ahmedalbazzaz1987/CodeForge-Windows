@@ -1451,7 +1451,12 @@ public partial class MainWindow : Window
         if (document.Path == null && !SaveAs(document)) return;
         SaveAll();
         PathVariable.Refresh();
-        if (NativeDebugging.Find("perl", name => ToolCheck.Find(name)) is not { } perl)
+        if (settings.PerlPath is { } chosen && !File.Exists(chosen))
+        {
+            ShowError("Perl wasn't found", $"There's no perl at {chosen}, the path set in Tools ▸ Options. Change it there, or clear it to use the perl Kryndev finds.");
+            return;
+        }
+        if ((settings.PerlPath ?? NativeDebugging.Find("perl", name => ToolCheck.Find(name))) is not { } perl)
         {
             ShowError("Perl wasn't found", "Kryndev debugs Perl with perl itself. Install Strawberry Perl (winget install StrawberryPerl.StrawberryPerl) or Git for Windows, then try again.");
             return;

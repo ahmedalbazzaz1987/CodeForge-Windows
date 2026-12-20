@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -224,6 +225,8 @@ public static class OptionsWindow
         var font = new ComboBox { ItemsSource = Enumerable.Range(9, 20).Select(n => n.ToString()).ToList(), Text = ((int)settings.FontSize).ToString(), IsEditable = true };
         var updates = new CheckBox { Content = "Check for updates automatically", IsChecked = settings.CheckForUpdates };
         var session = new CheckBox { Content = "Reopen the last folder and files at startup", IsChecked = settings.RestoreSession };
+        var perl = new TextBox { Text = settings.PerlPath ?? "", ToolTip = "Empty: the perl on PATH, else Strawberry Perl, else Git for Windows' perl" };
+        AutomationProperties.SetName(perl, "Perl to debug with");
         // Only with a language pack installed: which language the learner explanations are in.
         string[] languageValues = ["pack", "both", "english"];
         string[] languageNames = Explanations.Pack is { } pack
@@ -244,6 +247,8 @@ public static class OptionsWindow
             panel.Children.Add(Label("Text Editor ▸ Explanations for learners"));
             panel.Children.Add(explanations);
         }
+        panel.Children.Add(Label("Debugging ▸ Perl (empty: the perl on PATH, else Strawberry Perl, else Git's)"));
+        panel.Children.Add(perl);
         panel.Children.Add(DialogKit.Buttons(window, "OK"));
         window.SizeToContent = SizeToContent.Height;
         window.Content = panel;
@@ -252,6 +257,7 @@ public static class OptionsWindow
         if (double.TryParse(font.Text, out var size)) settings.FontSize = Math.Clamp(size, 8, 36);
         settings.CheckForUpdates = updates.IsChecked == true;
         settings.RestoreSession = session.IsChecked == true;
+        settings.PerlPath = string.IsNullOrWhiteSpace(perl.Text) ? null : perl.Text.Trim().Trim('"');
         if (languageNames.Length > 0) settings.ExplanationLanguage = languageValues[Math.Max(explanations.SelectedIndex, 0)];
         LanguagePackHost.Apply();
         return true;
@@ -264,14 +270,16 @@ public static class StartPageView
     public static void Fill(ScrollViewer host, MainWindow window)
     {
         var root = new StackPanel { Margin = new Thickness(40, 36, 40, 40), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-        var title = new StackPanel { Orientation = Orientation.Horizontal };
-        title.Children.Add(new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Logo.png")), Width = 56, Height = 56, Margin = new Thickness(0, 0, 14, 0) });
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(new TextBlock { Text = "Kryndev", FontSize = 30, FontWeight = FontWeights.Light });
+        var title = new StackPanel();
+        // The brand kit's horizontal lockup (mark and outlined wordmark), for the theme's background; scaled, never redrawn.
+        var lockup = new Image { Height = 64, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
+        lockup.SetResourceReference(Image.SourceProperty, "BrandLockup");
+        RenderOptions.SetBitmapScalingMode(lockup, BitmapScalingMode.HighQuality);
+        AutomationProperties.SetName(lockup, "Kryndev");
+        title.Children.Add(lockup);
         var version = new TextBlock { Text = $"Version {Updater.CurrentVersion} for Windows  ·  by Ahmed Al-Bazzaz" };
         version.SetResourceReference(TextBlock.ForegroundProperty, "SubtleTextBrush");
-        words.Children.Add(version);
-        title.Children.Add(words);
+        title.Children.Add(version);
         root.Children.Add(title);
 
         // Side by side when there's room, one above the other in a narrow window.

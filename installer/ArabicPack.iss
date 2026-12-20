@@ -29,7 +29,7 @@ UninstallDisplayName=Kryndev Arabic Language Pack
 OutputDir=..\dist
 ; Not "-setup.exe": Kryndev's updater looks for that ending to update itself.
 OutputBaseFilename=Kryndev-ArabicPack-{#PackVersion}
-SetupIconFile=..\src\CodeForge\CodeForge.ico
+SetupIconFile=..\src\CodeForge\Kryndev.ico
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes

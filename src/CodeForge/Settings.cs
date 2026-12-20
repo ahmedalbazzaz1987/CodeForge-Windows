@@ -12,6 +12,8 @@ public sealed class Settings
     public bool CheckForUpdates { get; set; } = true;
     public DateTime LastUpdateCheck { get; set; }
     public bool RestoreSession { get; set; } = true;
+    /// <summary>The perl to debug Perl with (Tools ▸ Options); null: the perl on PATH, else Strawberry Perl, else Git's.</summary>
+    public string? PerlPath { get; set; }
     public bool ShowCodeLens { get; set; } = true;
     /// <summary>With a language pack installed: "pack" (its language), "both" (it, then English) or "english".</summary>
     public string ExplanationLanguage { get; set; } = "pack";

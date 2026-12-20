@@ -18,7 +18,8 @@ A small, self-updating, Visual Studio-style IDE for Windows, written in C# with 
 - **Themes**: Modern Light, Modern Dark, Gray and Midnight, Visual Studio's Light, Dark and Blue, High Contrast,
   Monokai, Dracula and Solarized; a toolbar you can customize.
 - **Debugger**: F5 debugs C#, VB.NET, F# (netcoredbg), Python (debugpy), C and C++ (GDB), Rust and Swift (lldb-dap),
-  Go (Delve) and Perl (Kryndev's own debugger) with breakpoints (F9 or a click in the margin),
+  Go (Delve) and Perl (Kryndev's own debugger, with the perl on PATH, Strawberry Perl, Git's, or the one set in
+  Tools ▸ Options) with breakpoints (F9 or a click in the margin),
   Step Over/Into/Out (F10/F11/Shift+F11), Locals, Call Stack and expression evaluation; Ctrl+F5 runs without debugging.
 - **IntelliSense**: completion lists, Quick Info, Go To Definition (F12), Find All References (Shift+F12) and live
   errors from language servers (clangd, Pyright/Jedi, TypeScript, csharp-ls, FsAutoComplete, gopls, rust-analyzer,

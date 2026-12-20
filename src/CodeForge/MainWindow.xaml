@@ -4,7 +4,7 @@
         xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
         Title="Kryndev" Width="1280" Height="820" MinWidth="760" MinHeight="460"
         Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}"
-        Icon="CodeForge.ico" UseLayoutRounding="True">
+        Icon="Kryndev.ico" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="PaneTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>

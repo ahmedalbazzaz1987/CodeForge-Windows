@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 namespace CodeForge;
@@ -109,6 +110,8 @@ public static class Themes
         Set("TabSelectedBrush", Current.TabSelected);
         Set("ErrorBrush", Current.IsDark ? "#F14C4C" : "#E51400");
         Set("WarningBrush", Current.IsDark ? "#CCA700" : "#BF8803");
+        // The brand kit's mark and wordmark, in its version for a dark or a light background.
+        resources["BrandLockup"] = Freeze(new BitmapImage(new Uri($"pack://application:,,,/Branding/kryndev-horizontal-{(Current.IsDark ? "dark" : "light")}.png")));
         Changed?.Invoke();
     }
 

@@ -70,8 +70,8 @@ public class PerlDebuggerTests
             Assert.True(stops.Wait(TimeSpan.FromSeconds(30)), "didn't stop at the breakpoint: " + output);
             var frame = session.Frames[0];
             Assert.Equal(("Shapes::circle_area", 5), (frame.Name, frame.Line));
-            Assert.Equal(Path.GetFullPath(shapes), Path.GetFullPath(frame.File!), ignoreCase: OperatingSystem.IsWindows());
-            Assert.Equal(Path.GetFullPath(main), Path.GetFullPath(session.Frames[1].File!), ignoreCase: OperatingSystem.IsWindows());
+            Assert.Equal(Real(shapes), Real(frame.File!), ignoreCase: OperatingSystem.IsWindows());
+            Assert.Equal(Real(main), Real(session.Frames[1].File!), ignoreCase: OperatingSystem.IsWindows());
             Assert.Contains(("$r", "1"), Locals(session).Select(v => (v.Name, v.Value)));
             string? result = null;
             var evaluated = new ManualResetEventSlim();
@@ -105,6 +105,13 @@ public class PerlDebuggerTests
             Thread.Sleep(500);
             try { Directory.Delete(folder, true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>macOS's temporary folder is under /var, a link to /private/var, which perl reports.</summary>
+    private static string Real(string path)
+    {
+        path = Path.GetFullPath(path);
+        return OperatingSystem.IsMacOS() && path.StartsWith("/var/") ? "/private" + path : path;
     }
 
     private static List<DebugVariable> Locals(DebugSession session)

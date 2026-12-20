@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.16
+
+- **The new Kryndev identity, Kinetic K.** The app icon (Kryndev.exe, the taskbar, the Start menu, shortcuts, Apps and
+  both installers) and the Start Page's logo come from the Kryndev Brand Kit v1.0, used exactly as supplied: the
+  Start Page shows the kit's mark and wordmark in their version for a dark or a light theme.
+- **Choose the perl Kryndev debugs Perl with**: Tools ▸ Options ▸ Debugging ▸ Perl. Empty, it uses the perl on PATH,
+  else Strawberry Perl, else the perl that comes with Git for Windows.
+- The Perl debugging test also passes on macOS, whose temporary folder is reached through a link.
+
 ## 0.12.15
 
 - Ctrl+F5 runs a Perl script in a folder with an Arabic name (OneDrive's المستندات): Strawberry Perl opens files

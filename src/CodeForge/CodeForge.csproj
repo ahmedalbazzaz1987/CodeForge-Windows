@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>CodeForge</AssemblyName>
     <RootNamespace>CodeForge</RootNamespace>
-    <ApplicationIcon>CodeForge.ico</ApplicationIcon>
+    <ApplicationIcon>Kryndev.ico</ApplicationIcon>
     <Product>Kryndev</Product>
     <!-- The name Windows shows (Task Manager, file properties). The program stays CodeForge.exe so updates keep working. -->
     <AssemblyTitle>Kryndev</AssemblyTitle>
@@ -32,8 +32,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="CodeForge.ico" />
-    <Resource Include="Logo.png" />
+    <!-- The Kinetic K brand kit's own files (Kryndev Brand Kit v1.0), used as supplied. -->
+    <Resource Include="Kryndev.ico" />
+    <Resource Include="Branding\kryndev-horizontal-dark.png" />
+    <Resource Include="Branding\kryndev-horizontal-light.png" />
   </ItemGroup>
 
 </Project>
