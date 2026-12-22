@@ -234,11 +234,31 @@ public static class PathVariable
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            Environment.SetEnvironmentVariable("PATH", Merge(Environment.GetEnvironmentVariable("PATH"),
+            var path = Merge(Environment.GetEnvironmentVariable("PATH"),
                 Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine),
-                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User)));
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));
+            Environment.SetEnvironmentVariable("PATH", Merge(path, GitBashFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))));
         }
         catch (Exception) { }
+    }
+
+    /// <summary>
+    /// Git for Windows' bin folder, when it has bash and no bash is on PATH: Git's installer puts only its cmd folder on
+    /// PATH, so shell scripts said "bash isn't installed" with Git installed. That folder holds just bash, sh and git, and
+    /// goes last, so it never hides another tool (unlike Git's usr\bin, with its own find and sort).
+    /// </summary>
+    public static string? GitBashFolder(string path, string programFiles, Func<string, bool>? exists = null)
+    {
+        exists ??= File.Exists;
+        var folders = path.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // Windows paths written out, so the engine's tests behave the same on any system.
+        if (folders.Any(f => exists(f.TrimEnd('\\') + @"\bash.exe"))) return null;
+        // Git\cmd on PATH: its sibling Git\bin; otherwise the usual install folder.
+        var candidates = folders.Select(f => f.TrimEnd('\\'))
+            .Where(f => f.EndsWith(@"\Git\cmd", StringComparison.OrdinalIgnoreCase))
+            .Select(f => f[..^4] + @"\bin")
+            .Append(programFiles.TrimEnd('\\') + @"\Git\bin");
+        return candidates.FirstOrDefault(f => exists(f + @"\bash.exe"));
     }
 }
 

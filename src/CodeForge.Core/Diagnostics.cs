@@ -19,7 +19,8 @@ public sealed record Diagnostic(Severity Severity, string Message, string File, 
 /// clang/gcc/go/javac (<c>file:line:col: error: message</c>), Rust, Python tracebacks, Node.js stack traces, and .NET
 /// unhandled exceptions and failed tests (the first stack frame with a file and line), PHP (<c>Parse error: … in file.php on
 /// line 2</c>), Lua (<c>lua: file.lua:2: message</c>, where a long path is cut to <c>.../end/of/path.lua</c>), sqlite3 (<c>Parse error near line 1: …</c>, which names no file: it is the file that was run) and F# messages
-/// that go on over the next lines.
+/// that go on over the next lines, and PowerShell (Windows PowerShell's <c>At file.ps1:3 char:5</c>, PowerShell 7's
+/// <c>ParserError: file.ps1:3</c> followed by <c>| message</c>).
 /// Windows paths with drive letters (<c>C:\…</c>) are understood.
 /// </summary>
 public static partial class DiagnosticParser
@@ -64,6 +65,15 @@ public static partial class DiagnosticParser
     [GeneratedRegex(@"^(?:PHP )?(Parse error|Fatal error|Warning|Notice|Deprecated):\s+(.+?) in (\S.*?\.php) on line (\d+)\s*$")]
     private static partial Regex Php();
 
+    [GeneratedRegex(@"^At (.+?\.ps[md]?1):(\d+) char:(\d+)\s*$")]
+    private static partial Regex PowerShellAt();
+
+    [GeneratedRegex(@"^([A-Za-z][\w-]*): (.+?\.ps[md]?1):(\d+)\s*$")]
+    private static partial Regex PowerShell7();
+
+    [GeneratedRegex(@"^\s*(?:Line |\d+ )?\|(.*)$")]
+    private static partial Regex PowerShell7Line();
+
     [GeneratedRegex(@"^lua[\d.]*: (.+?\.lua):(\d+): (.+)$")]
     private static partial Regex Lua();
 
@@ -86,11 +96,48 @@ public static partial class DiagnosticParser
         var testMessageNext = false;
         string? perlTest = null;                         // prove's "Failed test 'name'", waiting for its "at file line N."
         int? fsharpMessage = null;                       // an F# error whose message goes on until a blank line
+        (string File, int Line, int Column, string Before)? powerShell = null;   // Windows PowerShell: "At file:3 char:5"
+        (string File, int Line, List<string> Message)? powerShell7 = null;      // PowerShell 7: "ParserError: file:3"
+        var previous = "";                               // the last line with text, for Windows PowerShell's runtime errors
 
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
             Match match;
+            if (powerShell is { } psAt)
+            {
+                var trimmed = line.Trim();
+                // The code and its ~~~ marker come first; a parse error's message follows them, a runtime error's came before "At".
+                if (trimmed.StartsWith('+') && !trimmed.StartsWith("+ CategoryInfo") && !trimmed.StartsWith("+ FullyQualifiedErrorId")) continue;
+                var message = trimmed.Length > 0 && !trimmed.StartsWith('+') ? trimmed : psAt.Before;
+                if (message.Length > 0) Add(new Diagnostic(Severity.Error, message, psAt.File, psAt.Line, psAt.Column));
+                powerShell = null;
+                if (trimmed.Length > 0 && !trimmed.StartsWith('+')) { previous = ""; continue; }
+            }
+            if (powerShell7 is { } ps7)
+            {
+                if ((match = PowerShell7Line().Match(line)).Success)
+                {
+                    // "   3 |  code" and "     |  ~~~~" lines show the code; "     | message" lines say what's wrong.
+                    var text = match.Groups[1].Value.Trim();
+                    var gutter = line[..line.IndexOf('|')].Trim();
+                    if (gutter.Length == 0 && text.Length > 0 && text.Trim('~', ' ').Length > 0) ps7.Message.Add(text);
+                    continue;
+                }
+                if (ps7.Message.Count > 0) Add(new Diagnostic(Severity.Error, string.Join(" ", ps7.Message), ps7.File, ps7.Line));
+                powerShell7 = null;
+            }
+            if ((match = PowerShellAt().Match(line)).Success)
+            {
+                powerShell = (match.Groups[1].Value, int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value), previous);
+                continue;
+            }
+            if ((match = PowerShell7().Match(line)).Success)
+            {
+                powerShell7 = (match.Groups[2].Value, int.Parse(match.Groups[3].Value), new List<string>());
+                continue;
+            }
+            if (line.Trim().Length > 0) previous = line.Trim();
             if (fsharpMessage is { } index)
             {
                 var more = line.Trim();
@@ -202,6 +249,8 @@ public static partial class DiagnosticParser
                                    int.Parse(match.Groups[2].Value), match.Groups[3].Success ? int.Parse(match.Groups[3].Value) : null));
             }
         }
+        if (powerShell is { Before.Length: > 0 } last) Add(new Diagnostic(Severity.Error, last.Before, last.File, last.Line, last.Column));
+        if (powerShell7 is { Message.Count: > 0 } last7) Add(new Diagnostic(Severity.Error, string.Join(" ", last7.Message), last7.File, last7.Line));
         return results;
     }
 }

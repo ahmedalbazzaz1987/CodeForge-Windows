@@ -159,6 +159,20 @@ public class RunSupportTests
         Assert.Null(BrowserCommand.Build("", "https://x"));
     }
 
+    /// <summary>QA campaign on Windows: shell scripts said "bash isn't installed" although Git for Windows was installed.</summary>
+    [Fact]
+    public void FindsGitForWindowsBash()
+    {
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"D:\Apps\Git\bin\bash.exe", @"C:\Program Files\Git\bin\bash.exe" };
+        bool Exists(string f) => files.Contains(f);
+        Assert.Equal(@"D:\Apps\Git\bin", PathVariable.GitBashFolder(@"C:\Windows;D:\Apps\Git\cmd\", @"C:\Program Files", Exists));
+        Assert.Equal(@"C:\Program Files\Git\bin", PathVariable.GitBashFolder(@"C:\Windows", @"C:\Program Files", Exists));
+        files.Add(@"C:\msys64\usr\bin\bash.exe");
+        Assert.Null(PathVariable.GitBashFolder(@"C:\msys64\usr\bin;D:\Apps\Git\cmd", @"C:\Program Files", Exists));   // a bash is already on PATH
+        Assert.Null(PathVariable.GitBashFolder(@"C:\Windows", @"E:\Nothing", _ => false));
+        Assert.EndsWith(@";C:\Program Files\Git\bin", PathVariable.Merge(@"C:\Windows", @"C:\Program Files\Git\bin"));
+    }
+
     [Fact]
     public void PathGainsSavedEntriesWithoutDuplicates()
     {

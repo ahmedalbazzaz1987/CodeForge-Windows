@@ -51,6 +51,55 @@ public class DiagnosticParserTests
         Assert.Equal("Type 'string' is not assignable to type 'number'.", ts[0].Message);
     }
 
+    /// <summary>QA campaign on Windows: PowerShell errors left the Error List empty (output copied from the run).</summary>
+    [Fact]
+    public void ReadsPowerShellErrors()
+    {
+        var parse = DiagnosticParser.Parse("""
+            > powershell -NoProfile -ExecutionPolicy Bypass -File "C:\qa\report.ps1"
+            At C:\qa\report.ps1:1 char:6
+            + if ( {
+            +      ~
+            Missing closing '}' in statement block or type definition.
+            At C:\qa\report.ps1:2 char:2
+            + 
+            Missing closing ')' after expression in 'if' statement.
+                + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+                + FullyQualifiedErrorId : MissingEndCurlyBrace
+
+            [Finished with exit code 1 in 0.43s]
+            """);
+        Assert.Equal([@"C:\qa\report.ps1:1:6 Missing closing '}' in statement block or type definition.",
+                      @"C:\qa\report.ps1:2:2 Missing closing ')' after expression in 'if' statement."],
+                     parse.Select(d => $"{d.File}:{d.Line}:{d.Column} {d.Message}").ToArray());
+
+        var runtime = DiagnosticParser.Parse("""
+            Get-Item : Cannot find path 'C:\nope' because it does not exist.
+            At C:\qa\report.ps1:3 char:1
+            + Get-Item C:\nope
+            + ~~~~~~~~~~~~~~~~
+                + CategoryInfo          : ObjectNotFound: (C:\nope:String) [Get-Item], ItemNotFoundException
+            """);
+        Assert.Equal((@"Get-Item : Cannot find path 'C:\nope' because it does not exist.", 3), (runtime.Single().Message, runtime.Single().Line));
+
+        var seven = DiagnosticParser.Parse("""
+            ParserError: /qa/report.ps1:1
+            Line |
+               1 |  if ( {
+                 |        ~
+                 | Missing closing '}' in statement block or type definition.
+
+            Get-Item: /qa/report.ps1:3
+            Line |
+               3 |  Get-Item /nope
+                 |  ~~~~~~~~~~~~~~
+                 | Cannot find path '/nope' because it does not exist.
+            """);
+        Assert.Equal(["/qa/report.ps1:1 Missing closing '}' in statement block or type definition.",
+                      "/qa/report.ps1:3 Cannot find path '/nope' because it does not exist."],
+                     seven.Select(d => $"{d.File}:{d.Line} {d.Message}").ToArray());
+    }
+
     /// <summary>QA campaign on Windows: a Python syntax error was listed twice, from the run and from Jedi in other words.</summary>
     [Fact]
     public void ListsAProblemOnceWhenTheBuildAndTheServerBothReportIt()

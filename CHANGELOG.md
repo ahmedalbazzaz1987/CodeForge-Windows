@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.14.17
+
+- **The same version number as the Mac version from now on** (0.14.17 on both), with the same features: everything
+  below that the Mac version already did, Windows now does too.
+- **Kotlin and SQL files run** (Ctrl+F5): Kotlin through kotlinc and java, SQL as a script in a fresh SQLite database
+  (`winget install SQLite.SQLite`).
+- **TypeScript is type-checked before it runs**: a mistake in the types goes to the Error List, and the program still
+  runs, as in the Mac version.
+- **Swift packages and Makefiles are recognized**: Start runs `swift run` or the program the Makefile builds, Build and
+  Run All Tests use `swift build`/`swift test` and `make`. New Project has the **Swift Command-Line Tool** template.
+- **Shell scripts use Git for Windows' bash** when no other bash is on PATH: Git's installer adds only its `cmd` folder,
+  so Kryndev said "bash isn't installed" with Git installed.
+- The Error List reads **PHP, Lua, sqlite3 and PowerShell** errors, and **F# messages that go on over several lines**
+  aren't cut after the first one.
+- A problem reported both by the run and by the language server (a Python syntax error, with Jedi's message ending
+  "(file:///…, line 1)") is listed **once**, as in the Mac version.
+- Lua has an install hint (`winget install DEVCOM.Lua`).
+
 ## 0.12.16
 
 - **The new Kryndev identity, Kinetic K.** The app icon (Kryndev.exe, the taskbar, the Start menu, shortcuts, Apps and
