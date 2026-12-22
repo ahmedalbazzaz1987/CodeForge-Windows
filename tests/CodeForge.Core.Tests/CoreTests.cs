@@ -23,6 +23,53 @@ public class DiagnosticParserTests
         Assert.Equal(Severity.Warning, list[1].Severity);
     }
 
+    /// <summary>Output from the QA campaign's L1 runs: PHP, sqlite3 and F# errors used to leave the Error List empty or cut short.</summary>
+    [Fact]
+    public void ReadsPhpLuaSqliteAndFSharpErrors()
+    {
+        var php = DiagnosticParser.Parse("""
+            PHP Parse error:  syntax error, unexpected token ";" in C:\qa\php\report.php on line 2
+
+            Parse error: syntax error, unexpected token ";" in C:\qa\php\report.php on line 2
+            PHP Warning:  Undefined variable $total in C:\qa\php\report.php on line 7
+            """);
+        Assert.Equal(2, php.Count);
+        Assert.Equal((Severity.Error, "syntax error, unexpected token \";\"", @"C:\qa\php\report.php", 2), (php[0].Severity, php[0].Message, php[0].File, php[0].Line));
+        Assert.Equal((Severity.Warning, 7), (php[1].Severity, php[1].Line));
+
+        const string sqlite = "Parse error near line 3: near \"SELEC\": syntax error\n  SELEC 1;\n  ^--- error here\n";
+        var sql = Assert.Single(DiagnosticParser.Parse(sqlite, @"C:\qa\report.sql"));
+        Assert.Equal(("near \"SELEC\": syntax error", @"C:\qa\report.sql", 3), (sql.Message, sql.File, sql.Line));
+        Assert.Empty(DiagnosticParser.Parse(sqlite));
+
+        var fsharp = DiagnosticParser.Parse("C:\\qa\\report.fsx(1,14): error FS0001: This expression was expected to have type\n    'int'    \nbut here has type\n    'string'    \n\n[Finished]\n");
+        Assert.Equal("This expression was expected to have type 'int' but here has type 'string'", Assert.Single(fsharp).Message);
+        var lua = DiagnosticParser.Parse("lua: ...\\fixtures\\lua\\report.lua:2: unexpected symbol near <eof>\nlua: report.lua:5: attempt to call a nil value\n", @"C:\Users\me\fixtures\lua\report.lua");
+        Assert.Equal((@"C:\Users\me\fixtures\lua\report.lua", 2, "unexpected symbol near <eof>"), (lua[0].File, lua[0].Line, lua[0].Message));
+        Assert.Equal(("report.lua", 5), (lua[1].File, lua[1].Line));
+        var ts = DiagnosticParser.Parse("index.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.\nTotal: 5\n");
+        Assert.Equal("Type 'string' is not assignable to type 'number'.", ts[0].Message);
+    }
+
+    /// <summary>QA campaign on Windows: a Python syntax error was listed twice, from the run and from Jedi in other words.</summary>
+    [Fact]
+    public void ListsAProblemOnceWhenTheBuildAndTheServerBothReportIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "qa");
+        var file = Path.Combine(folder, "report.py");
+        var run = new[] { new Diagnostic(Severity.Error, "SyntaxError: invalid syntax", "report.py", 1) };
+        var live = new[]
+        {
+            new Diagnostic(Severity.Error, $"SyntaxError: invalid syntax (file:///{file.Replace('\\', '/')}, line 1)", file, 1),
+            new Diagnostic(Severity.Error, "Expected ';' after expression (fix available)", file, 5),
+            new Diagnostic(Severity.Warning, "Unused variable 'x'", file, 9),
+        };
+        var runC = new[] { new Diagnostic(Severity.Error, "expected ';' after expression [-Wsomething]", file, 4) };
+        var only = DiagnosticMerge.LiveOnly(run.Concat(runC), live, folder);
+        Assert.Equal(["Unused variable 'x'"], only.Select(d => d.Message).ToArray());
+        Assert.Equal(3, DiagnosticMerge.LiveOnly([], live, folder).Count);
+    }
+
     [Fact]
     public void ReadsGccPythonAndNodeErrors()
     {
@@ -68,6 +115,44 @@ public class LanguageAndBuildTests
         var command = CommandTemplate.Expand(Languages.ById("c").RunCommand!, file, "OUT");
         Assert.Contains(file, command);
         Assert.Contains(Path.Combine("OUT", "hello") + ".exe", command);
+    }
+
+    /// <summary>What the Mac version could run and Windows couldn't (QA campaign parity check): Kotlin, SQL, a type check
+    /// before TypeScript runs, Swift packages and Makefiles.</summary>
+    [Fact]
+    public void RunsWhatTheMacVersionRuns()
+    {
+        var source = Path.Combine("C:", "qa", "report.kt");   // Path.Combine: the engine's tests also run on macOS
+        var jar = Path.Combine("OUT", "report") + ".jar";
+        Assert.Equal($@"kotlinc ""{source}"" -include-runtime -d ""{jar}"" && java -jar ""{jar}""",
+                     CommandTemplate.Expand(Languages.ById("kotlin").RunCommand!, source, "OUT"));
+        Assert.Equal(@"sqlite3 -box < ""C:\qa\report.sql""", CommandTemplate.Expand(Languages.ById("sql").RunCommand!, @"C:\qa\report.sql", "OUT"));
+        var typescript = CommandTemplate.Expand(Languages.ById("typescript").RunCommand!, @"C:\qa\index.ts", "OUT");
+        Assert.StartsWith("npx --yes -p typescript tsc --noEmit", typescript);
+        Assert.EndsWith(@"& npx --yes tsx ""C:\qa\index.ts""", typescript);   // `&`: the program runs even with a type error
+        Assert.NotNull(Languages.ById("lua").InstallHint);
+
+        var folder = Directory.CreateTempSubdirectory("cf-parity").FullName;
+        try
+        {
+            var swift = ProjectTemplates.All.Single(t => t.Id == "swift-package");
+            var created = ProjectTemplates.Create(swift, "Asset Tool", folder);
+            Assert.True(File.Exists(Path.Combine(created, "Sources", "AssetTool", "main.swift")));
+            Assert.Equal("Sources/AssetTool/main.swift", ProjectTemplates.MainFile(swift, "Asset Tool"));
+            Assert.Contains("name: \"AssetTool\"", File.ReadAllText(Path.Combine(created, "Package.swift")));
+            var plan = BuildSystem.Detect(created)!;
+            Assert.Equal(("Swift package", "swift build", "swift run"), (plan.Name, plan.Build, plan.Run));
+            Assert.Equal("swift test", BuildSystem.TestCommand(created));
+
+            var make = Directory.CreateDirectory(Path.Combine(folder, "make")).FullName;
+            File.WriteAllText(Path.Combine(make, "Makefile"), "CC = gcc\nall: inventory\n\ninventory: main.o\n\t$(CC) -o inventory main.o\n");
+            Assert.Equal(@"make && ""inventory.exe""", BuildSystem.Detect(make)!.Run);
+            File.AppendAllText(Path.Combine(make, "Makefile"), "run: inventory\n\t.\\inventory\n");
+            Assert.Equal("make run", BuildSystem.Detect(make)!.Run);
+            Assert.Null(BuildSystem.MakeProgram("main.o: main.c\n\tgcc -c main.c\n"));
+            Assert.Equal("tool", BuildSystem.MakeProgram("FLAGS := -O2 -g\n.PHONY: all\ntool: tool.c\n"));
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]
@@ -145,7 +230,8 @@ public class TemplateTests
             Assert.Throws<IOException>(() => ProjectTemplates.Create(ProjectTemplates.All.First(t => t.Id == "node"), "Hello App", location));
             // The Mac version's other languages: every file template writes its main file.
             foreach (var template in ProjectTemplates.General)
-                Assert.True(File.Exists(Path.Combine(ProjectTemplates.Create(template, "T " + template.Id, location), template.MainFile)), template.Id);
+                Assert.True(File.Exists(Path.Combine(ProjectTemplates.Create(template, "T " + template.Id, location),
+                                                     ProjectTemplates.MainFile(template, "T " + template.Id))), template.Id);
             Assert.Contains("name = \"t_rust\"", File.ReadAllText(Path.Combine(location, "T rust", "Cargo.toml")));
             Assert.Equal("my_app_2", ProjectTemplates.CrateName("My App 2"));
             var form = ItemTemplates.All.First(t => t.Name == "Windows Form" && t.Group == "VB.NET");

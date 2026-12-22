@@ -53,6 +53,9 @@ public static partial class BuildSystem
                 return new BuildPlan("npm", hasBuild ? "npm install && npm run build" : "npm install", null, folder, hasStart ? "npm start" : null,
                                      ["javascript", "typescript", "json", "html", "css"]);
         }
+        if (names.Contains("Package.swift"))
+            return new BuildPlan("Swift package", "swift build" + (configuration == BuildConfiguration.Release ? " -c release" : ""), "swift package clean",
+                                 folder, "swift run" + (configuration == BuildConfiguration.Release ? " -c release" : ""), ["swift"]);
         if (names.Contains("Cargo.toml"))
             return new BuildPlan("Cargo", "cargo build" + (configuration == BuildConfiguration.Release ? " --release" : ""), "cargo clean", folder,
                                  "cargo run" + (configuration == BuildConfiguration.Release ? " --release" : ""), ["rust"]);
@@ -60,11 +63,49 @@ public static partial class BuildSystem
             return new BuildPlan("Go module", "go build ./...", "go clean", folder, "go run .", ["go"]);
         if (names.Contains("CMakeLists.txt"))
             return new BuildPlan("CMake", $"cmake -S . -B build && cmake --build build --config {configuration}", "rmdir /s /q build", folder, null, ["c", "cpp"]);
+        if (names.Contains("Makefile") || names.Contains("makefile"))
+        {
+            // Start runs the program the Makefile builds, as Visual Studio starts the project: the open file alone
+            // wouldn't link when the program has more than one source file.
+            var makefile = File.ReadAllText(Path.Combine(folder, names.Contains("Makefile") ? "Makefile" : "makefile"));
+            var run = MakeRunTarget().IsMatch(makefile) ? "make run"
+                    : MakeProgram(makefile) is { } program ? "make && " + CommandTemplate.Quote(program.EndsWith(".exe") ? program : program + ".exe") : null;
+            return new BuildPlan("Make", "make", "make clean", folder, run, ["c", "cpp", "makefile"]);
+        }
         if (names.Contains("tsconfig.json"))
             // -p typescript: without it, npx fetches the unrelated "tsc" package when TypeScript isn't installed here.
             return new BuildPlan("TypeScript", "npx --yes -p typescript tsc", null, folder, null, ["typescript"]);
         return null;
     }
+
+    /// <summary>
+    /// The program a Makefile builds: its first rule's target, or the first prerequisite of <c>all</c>. Null when that
+    /// is an object file, a library or a task like clean. (gcc on Windows adds .exe to a name without an extension.)
+    /// </summary>
+    public static string? MakeProgram(string makefile)
+    {
+        foreach (var line in makefile.Split('\n'))
+        {
+            if (line.Length == 0 || line[0] is ' ' or '\t' or '#' || line.IndexOf(':') is var colon && colon < 0) continue;
+            string head = line[..colon], rest = line[(colon + 1)..];
+            // `NAME := value` and `NAME = a:b` are variables, not rules.
+            if (head.Contains('=') || rest.StartsWith('=')) continue;
+            var name = head.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (name == null || name.StartsWith('.') || name.Contains('%')) continue;
+            if (name == "all")
+            {
+                name = rest.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                if (name == null) return null;
+            }
+            var notAProgram = new[] { ".o", ".obj", ".a", ".lib", ".dll", ".so" }.Any(name.EndsWith) || name.Contains('$')
+                              || name is "clean" or "install" or "test" or "run" or "check";
+            return notAProgram ? null : name.Trim();
+        }
+        return null;
+    }
+
+    [GeneratedRegex(@"(?m)^run[ \t]*:")]
+    private static partial Regex MakeRunTarget();
 
     public static bool IsTestProject(string project) =>
         new[] { "Microsoft.NET.Test.Sdk", "<IsTestProject>true", "MSTest.Sdk", "MSTest" }.Any(project.Contains);
@@ -91,6 +132,7 @@ public static partial class BuildSystem
         if (!Directory.Exists(folder)) return null;
         var names = Directory.GetFiles(folder).Select(Path.GetFileName).OfType<string>().ToList();
         if (names.Any(n => n.EndsWith(".sln") || n.EndsWith(".slnx") || DotNetProjectExtensions.Any(n.EndsWith))) return "dotnet test";
+        if (names.Contains("Package.swift")) return "swift test";
         if (names.Contains("Cargo.toml")) return "cargo test";
         if (names.Contains("go.mod")) return "go test ./...";
         if (names.Contains("package.json") && File.ReadAllText(Path.Combine(folder, "package.json")).Contains("\"test\"")) return "npm test";

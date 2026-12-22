@@ -11,7 +11,8 @@ namespace CodeForge;
 /// of every window and quits.
 ///   CF_SNAPSHOT=out.png   where to write the image (required)
 ///   CF_OPEN=path;path     folders or files to open first
-///   CF_ACTIONS=a,b        start, build, errors, terminal, dark, blue, newproject, options, find (2 s apart)
+///   CF_ACTIONS=a,b        start, build, errors, terminal, dark, blue, newproject, options, find, dump,
+///                         template:id|name|folder (2 s apart)
 ///   CF_ACTION_GAP=seconds time between actions (default 2)
 ///   CF_DELAY=seconds      how long to wait before the picture (default 4)
 /// </summary>

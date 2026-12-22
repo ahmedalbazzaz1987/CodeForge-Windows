@@ -17,7 +17,9 @@ public sealed record Diagnostic(Severity Severity, string Message, string File, 
 /// <summary>
 /// Reads compiler and runtime error formats from plain output: MSBuild and TypeScript (<c>file(line,col): error CODE: message</c>),
 /// clang/gcc/go/javac (<c>file:line:col: error: message</c>), Rust, Python tracebacks, Node.js stack traces, and .NET
-/// unhandled exceptions and failed tests (the first stack frame with a file and line).
+/// unhandled exceptions and failed tests (the first stack frame with a file and line), PHP (<c>Parse error: … in file.php on
+/// line 2</c>), Lua (<c>lua: file.lua:2: message</c>, where a long path is cut to <c>.../end/of/path.lua</c>), sqlite3 (<c>Parse error near line 1: …</c>, which names no file: it is the file that was run) and F# messages
+/// that go on over the next lines.
 /// Windows paths with drive letters (<c>C:\…</c>) are understood.
 /// </summary>
 public static partial class DiagnosticParser
@@ -59,7 +61,17 @@ public static partial class DiagnosticParser
     [GeneratedRegex(@"^#\s+Failed test\s*(.*?)\s*$")]
     private static partial Regex PerlFailedTest();
 
-    public static List<Diagnostic> Parse(string output)
+    [GeneratedRegex(@"^(?:PHP )?(Parse error|Fatal error|Warning|Notice|Deprecated):\s+(.+?) in (\S.*?\.php) on line (\d+)\s*$")]
+    private static partial Regex Php();
+
+    [GeneratedRegex(@"^lua[\d.]*: (.+?\.lua):(\d+): (.+)$")]
+    private static partial Regex Lua();
+
+    [GeneratedRegex(@"^(?:Parse|Runtime) error near line (\d+): (.+)$")]
+    private static partial Regex Sqlite();
+
+    /// <param name="file">The file that was run, for tools that report a line but no file (sqlite3 reads it from standard input).</param>
+    public static List<Diagnostic> Parse(string output, string? file = null)
     {
         var results = new List<Diagnostic>();
         var seen = new HashSet<Diagnostic>();
@@ -73,11 +85,43 @@ public static partial class DiagnosticParser
         string? pendingDotNet = null;                    // a .NET exception or failed test, waiting for its first frame with a file
         var testMessageNext = false;
         string? perlTest = null;                         // prove's "Failed test 'name'", waiting for its "at file line N."
+        int? fsharpMessage = null;                       // an F# error whose message goes on until a blank line
 
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
             Match match;
+            if (fsharpMessage is { } index)
+            {
+                var more = line.Trim();
+                if (more.Length == 0 || results[index].Message.Length > 300) fsharpMessage = null;
+                else
+                {
+                    seen.Remove(results[index]);
+                    results[index] = results[index] with { Message = results[index].Message + " " + more };
+                    seen.Add(results[index]);
+                    continue;
+                }
+            }
+            if ((match = Php().Match(line)).Success)
+            {
+                Add(new Diagnostic(match.Groups[1].Value.EndsWith("error") ? Severity.Error : Severity.Warning, match.Groups[2].Value,
+                                   match.Groups[3].Value, int.Parse(match.Groups[4].Value)));
+                continue;
+            }
+            if ((match = Lua().Match(line)).Success)
+            {
+                // Lua shortens a long path to "...\rest"; the file that ran is the one that ends that way.
+                var luaFile = match.Groups[1].Value;
+                if (luaFile.StartsWith("...") && file != null && file.Replace('\\', '/').EndsWith(luaFile[3..].Replace('\\', '/'))) luaFile = file;
+                Add(new Diagnostic(Severity.Error, match.Groups[3].Value, luaFile, int.Parse(match.Groups[2].Value)));
+                continue;
+            }
+            if (file != null && (match = Sqlite().Match(line)).Success)
+            {
+                Add(new Diagnostic(Severity.Error, match.Groups[2].Value, file, int.Parse(match.Groups[1].Value)));
+                continue;
+            }
             if ((match = DotNetUnhandled().Match(line)).Success) { pendingDotNet = match.Groups[1].Value; continue; }
             if ((match = DotNetFailedTest().Match(line)).Success) { pendingDotNet = "Test failed: " + match.Groups[1].Value; continue; }
             if (pendingDotNet != null && line.Trim() == "Error Message:") { testMessageNext = true; continue; }
@@ -142,9 +186,12 @@ public static partial class DiagnosticParser
             }
             if ((match = MSBuild().Match(line)).Success)
             {
+                var count = results.Count;
                 Add(new Diagnostic(match.Groups[4].Value == "warning" ? Severity.Warning : Severity.Error, match.Groups[6].Value,
                                    match.Groups[1].Value, int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value),
                                    match.Groups[5].Success ? match.Groups[5].Value : null));
+                // The F# compiler breaks a message over lines ("expected to have type / 'int' / but here has type …").
+                if (results.Count > count && new[] { ".fs", ".fsx", ".fsi" }.Any(match.Groups[1].Value.EndsWith)) fsharpMessage = count;
                 continue;
             }
             if ((match = Compiler().Match(line)).Success)
@@ -157,4 +204,44 @@ public static partial class DiagnosticParser
         }
         return results;
     }
+}
+
+/// <summary>The same problem can come from the build and from the language server, in slightly different words.</summary>
+public static partial class DiagnosticMerge
+{
+    /// <summary>
+    /// The language server's problems that the build didn't also report, as in the Mac version. The two can disagree by
+    /// a line (for a missing ';' the compiler names the line that lacks it, and clangd the line after) and in wording
+    /// ("SyntaxError: invalid syntax" against Jedi's "SyntaxError: invalid syntax (file:///…/a.py, line 1)").
+    /// </summary>
+    public static List<Diagnostic> LiveOnly(IEnumerable<Diagnostic> run, IEnumerable<Diagnostic> live, string folder)
+    {
+        var fromRun = run.ToList();
+        var result = new List<Diagnostic>();
+        foreach (var diagnostic in live)
+            if (!fromRun.Any(r => Same(r, diagnostic, 1, folder)) && !result.Any(r => Same(r, diagnostic, 0, folder))) result.Add(diagnostic);
+        return result;
+    }
+
+    private static bool Same(Diagnostic a, Diagnostic b, int lines, string folder)
+    {
+        if (Math.Abs(a.Line - b.Line) > lines || !string.Equals(Path(a, folder), Path(b, folder), StringComparison.OrdinalIgnoreCase)) return false;
+        string first = Normalized(a.Message), second = Normalized(b.Message);
+        return first == second || first.Contains(second) || second.Contains(first);
+    }
+
+    private static string Path(Diagnostic diagnostic, string folder)
+    {
+        try { return diagnostic.FullPath(folder); } catch (Exception) { return diagnostic.File; }
+    }
+
+    /// <summary>"Expected ';' after expression (fix available)" and "expected ';' after expression [-Wfoo]" say the same thing.</summary>
+    internal static string Normalized(string message) =>
+        TrailingBrackets().Replace(FixAvailable().Replace(message.ToLowerInvariant(), ""), "").Trim();
+
+    [GeneratedRegex(@"\s*\((?:fix available|fixes available)\)")]
+    private static partial Regex FixAvailable();
+
+    [GeneratedRegex(@"\s*\[[^\]]*\]\s*$")]
+    private static partial Regex TrailingBrackets();
 }

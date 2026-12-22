@@ -49,7 +49,12 @@ public static class Languages
         new("typescript", "TypeScript", ["ts", "tsx", "mts", "cts"], LineComment: "//", BlockStart: "/*", BlockEnd: "*/", Strings: "\"'`",
             Keywords: JsKeywords + " interface type enum implements namespace declare abstract readonly private protected public keyof infer is as satisfies",
             Types: "any unknown never string number boolean symbol bigint object",
-            RunCommand: "npx --yes tsx \"{file}\"", InstallHint: "Install Node.js: winget install OpenJS.NodeJS.LTS"),
+            // Type-check first, as on the Mac: tsx only strips the types, so mistakes in them would go unreported. The errors
+            // go to the Error List and the program still runs. Errors about missing packages and Node's own types are left
+            // out: a single file run this way has no node_modules to find them in.
+            RunCommand: "npx --yes -p typescript tsc --noEmit --skipLibCheck --esModuleInterop --target es2022 --module esnext " +
+                        "--moduleResolution bundler \"{file}\" | findstr /V \"TS2307 TS2580 TS2584 TS2591 TS2688 TS2503 TS7016\" & npx --yes tsx \"{file}\"",
+            InstallHint: "Install Node.js: winget install OpenJS.NodeJS.LTS"),
         new("c", "C", ["c", "h"], Highlighting: "C++", LineComment: "//", BlockStart: "/*", BlockEnd: "*/",
             RunCommand: "gcc -Wall \"{file}\" -o \"{out}.exe\" && \"{out}.exe\"", InstallHint: "Install a C compiler, for example: winget install MSYS2.MSYS2 (then pacman -S mingw-w64-ucrt-x86_64-gcc)"),
         new("cpp", "C++", ["cpp", "cc", "cxx", "hpp", "hh", "hxx"], Highlighting: "C++", LineComment: "//", BlockStart: "/*", BlockEnd: "*/",
@@ -62,7 +67,10 @@ public static class Languages
         new("kotlin", "Kotlin", ["kt", "kts"], LineComment: "//", BlockStart: "/*", BlockEnd: "*/",
             Keywords: "as break class continue do else false for fun if in interface is null object package return super this throw true try typealias " +
                       "val var when while by catch constructor finally get import init set where abstract annotation companion const data enum final " +
-                      "inline inner internal lateinit open operator out override private protected public sealed suspend vararg"),
+                      "inline inner internal lateinit open operator out override private protected public sealed suspend vararg",
+            // As on the Mac: compile to a jar that carries the Kotlin runtime, then run it.
+            RunCommand: "kotlinc \"{file}\" -include-runtime -d \"{out}.jar\" && java -jar \"{out}.jar\"",
+            InstallHint: "Install Kotlin from kotlinlang.org/docs/command-line.html (it needs a JDK: winget install Microsoft.OpenJDK.21)"),
         new("go", "Go", ["go"], LineComment: "//", BlockStart: "/*", BlockEnd: "*/", Strings: "\"'`",
             Keywords: "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return " +
                       "select struct switch type var true false nil iota",
@@ -94,7 +102,7 @@ public static class Languages
         new("php", "PHP", ["php"], Highlighting: "PHP", RunCommand: "php \"{file}\"", InstallHint: "Install PHP from windows.php.net."),
         new("lua", "Lua", ["lua"], LineComment: "--",
             Keywords: "and break do else elseif end false for function goto if in local nil not or repeat return then true until while",
-            RunCommand: "lua \"{file}\""),
+            RunCommand: "lua \"{file}\"", InstallHint: "Install Lua: winget install DEVCOM.Lua"),
         new("powershell", "PowerShell", ["ps1", "psm1", "psd1"], Highlighting: "PowerShell", LineComment: "#",
             RunCommand: "powershell -NoProfile -ExecutionPolicy Bypass -File \"{file}\""),
         new("batch", "Batch", ["bat", "cmd"], LineComment: "REM ", CaseInsensitive: true,
@@ -103,7 +111,9 @@ public static class Languages
         new("shell", "Shell", ["sh", "bash", "zsh"], LineComment: "#",
             Keywords: "if then else elif fi case esac for while until do done in function select return local export readonly echo exit",
             RunCommand: "bash \"{file}\"", InstallHint: "Install Git for Windows (it includes bash): winget install Git.Git"),
-        new("sql", "SQL", ["sql"], Highlighting: "TSQL", LineComment: "--", BlockStart: "/*", BlockEnd: "*/"),
+        new("sql", "SQL", ["sql"], Highlighting: "TSQL", LineComment: "--", BlockStart: "/*", BlockEnd: "*/",
+            // As on the Mac: the file runs as a script in a fresh in-memory SQLite database; errors name the line.
+            RunCommand: "sqlite3 -box < \"{file}\"", InstallHint: "Install SQLite: winget install SQLite.SQLite"),
         new("html", "HTML", ["html", "htm", "xhtml"], Highlighting: "HTML", RunCommand: "start \"\" \"{file}\""),
         new("xml", "XML", ["xml", "csproj", "vbproj", "fsproj", "props", "targets", "slnx", "config", "resx", "nuspec", "svg", "manifest", "xsd"], Highlighting: "XML"),
         new("css", "CSS", ["css", "scss", "less"], Highlighting: "CSS"),

@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private readonly Settings settings = Settings.Current;
     private string? workspace;
     private string? runFolder;
+    /// <summary>The file a run started from, for tools whose errors give a line but no file (sqlite3).</summary>
+    private string? runFile;
     private bool openedBrowser;
     private Action? afterRun;
     private readonly Dictionary<EditorDocument, HtmlDesignHost> htmlPages = [];
@@ -1696,6 +1698,7 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(output);
         var file = document.Language.AnsiPaths ? NativeDebugging.ShortPath(document.Path!) : document.Path!;
         RunCommand(CommandTemplate.Expand(template, file, output), Path.GetDirectoryName(file)!, $"Running {document.DisplayName}…", document.Language);
+        runFile = file;
     }
 
     private Language? runningLanguage;
@@ -1722,6 +1725,7 @@ public partial class MainWindow : Window
         OutputText.Clear();
         AppendOutput($"> {command}\n");
         runFolder = folder;
+        runFile = null;
         openedBrowser = false;
         diagnostics = [];
         RefreshDiagnostics();
@@ -1745,7 +1749,7 @@ public partial class MainWindow : Window
         if (code is 9009 or 1 && runningLanguage?.InstallHint is { } hint && OutputText.Text.Contains("is not recognized"))
             AppendOutput($"A required tool wasn't found. {hint}\n");
         // A Perl script run by its short path reports errors in it: the Error List names the file as the tabs do.
-        diagnostics = DiagnosticParser.Parse(OutputText.Text).Select(d => d with { File = NativeDebugging.LongPath(d.File) }).ToList();
+        diagnostics = DiagnosticParser.Parse(OutputText.Text, runFile).Select(d => d with { File = NativeDebugging.LongPath(d.File) }).ToList();
         RefreshDiagnostics();
         if (testRun) ShowTestResults(TestResults.Parse(OutputText.Text));
         testRun = false;
@@ -1786,9 +1790,8 @@ public partial class MainWindow : Window
         var rows = diagnostics.Select(d => new ErrorRow(d, SafeFullPath(d, folder))).ToList();
         // A server still finishing with the folder just closed can report on its files: only this project's and
         // open files' problems belong here.
-        rows.AddRange(intelliSense.LiveDiagnostics
-            .Where(live => InProjectOrOpen(live.File))
-            .Where(live => !rows.Any(row => row.Line == live.Line && row.Message == live.Message && SamePath(row.FullPath, live.File)))
+        // The same problem in other words, or a line apart, is listed once (DiagnosticMerge, as in the Mac version).
+        rows.AddRange(DiagnosticMerge.LiveOnly(diagnostics, intelliSense.LiveDiagnostics.Where(live => InProjectOrOpen(live.File)), folder)
             .Select(live => new ErrorRow(live, live.File)));
         ErrorList.ItemsSource = rows;
         var errors = rows.Count(r => r.Diagnostic.Severity == Severity.Error);
@@ -2164,6 +2167,12 @@ public partial class MainWindow : Window
     {
         if (NewProjectWindow.Pick(this) is not { } choice) return;
         var (template, name, location) = choice;
+        CreateProject(template, name, location);
+    }
+
+    /// <summary>What New Project does once a template, name and location are chosen (also the "template:" test action).</summary>
+    private void CreateProject(ProjectTemplate template, string name, string location)
+    {
         var folder = Path.Combine(location, name);
         if (ProjectTemplates.CreationCommand(template, name) is { } command)
         {
@@ -2180,7 +2189,7 @@ public partial class MainWindow : Window
         {
             var created = ProjectTemplates.Create(template, name, location);
             SetWorkspace(created, restoreFiles: false);
-            OpenPath(Path.Combine(created, template.MainFile));
+            OpenPath(Path.Combine(created, ProjectTemplates.MainFile(template, name).Replace('/', '\\')));
         }
         catch (Exception error) { ShowError("Couldn't create the project", error.Message); }
     }
@@ -2495,6 +2504,11 @@ public partial class MainWindow : Window
                 }
                 break;
             case "newproject": Dispatcher.BeginInvoke(NewProject); break;
+            case var a when a.StartsWith("template:"):
+                // template:id|name|folder creates a project as New Project does, as the Mac version's CF_TEMPLATE does.
+                var spec = a[9..].Split('|');
+                CreateProject(ProjectTemplates.All.Single(t => t.Id == spec[0]), spec[1], spec[2]);
+                break;
             case "options": Dispatcher.BeginInvoke(ShowOptions); break;
             case "find": ShowFind(); break;
             case "design": ViewDesigner(); break;

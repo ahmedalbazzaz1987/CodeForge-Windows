@@ -69,6 +69,14 @@ public static class ProjectTemplates
                 ["main.py"] = "def main():\n    name = input(\"What's your name? \")\n    print(f\"Hello, {name}! Welcome to {{name}}.\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
                 [".gitignore"] = "__pycache__/\n.venv/\n",
             }),
+        new("swift-package", "Swift Command-Line Tool", "A Swift package with an executable, run with swift run.", "Swift", "General",
+            "Sources/{{ident}}/main.swift",
+            Files: new Dictionary<string, string>
+            {
+                ["Package.swift"] = "// swift-tools-version: 5.9\nimport PackageDescription\n\nlet package = Package(\n    name: \"{{ident}}\",\n    targets: [\n        .executableTarget(name: \"{{ident}}\"),\n    ]\n)\n",
+                ["Sources/{{ident}}/main.swift"] = "print(\"Hello from {{name}}!\")\n",
+                [".gitignore"] = ".build/\n.swiftpm/\n",
+            }),
         new("node", "Node.js Console App", "A JavaScript program for Node.js.", "JavaScript  Node.js", "General", "index.js",
             Files: new Dictionary<string, string>
             {
@@ -150,6 +158,12 @@ public static class ProjectTemplates
     public static string? CreationCommand(ProjectTemplate template, string name) =>
         template.Command?.Replace("{folder}", name).Replace("{ident}", Identifier(name));
 
+    /// <summary>The file opened after a project is created: a path can hold the name too (Sources/{{ident}}/main.swift).</summary>
+    public static string MainFile(ProjectTemplate template, string name) => Expand(template.MainFile, name);
+
+    private static string Expand(string text, string name) =>
+        text.Replace("{{name}}", name).Replace("{{ident}}", Identifier(name)).Replace("{{crate}}", CrateName(name));
+
     /// <summary>Writes a file-based template into location/name and returns the new folder.</summary>
     public static string Create(ProjectTemplate template, string name, string location)
     {
@@ -158,9 +172,9 @@ public static class ProjectTemplates
             throw new IOException($"“{name}” already exists in {location}.");
         foreach (var (path, contents) in template.Files ?? new Dictionary<string, string>())
         {
-            var target = Path.Combine(folder, path);
+            var target = Path.Combine(folder, Expand(path, name));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, contents.Replace("{{name}}", name).Replace("{{ident}}", Identifier(name)).Replace("{{crate}}", CrateName(name)));
+            File.WriteAllText(target, Expand(contents, name));
         }
         return folder;
     }
