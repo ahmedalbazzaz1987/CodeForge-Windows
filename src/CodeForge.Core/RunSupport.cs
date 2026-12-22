@@ -354,3 +354,11 @@ public static partial class OutputClassifier
     public static OutputLineKind Kind(string line) =>
         Error().IsMatch(line) ? OutputLineKind.Error : Warning().IsMatch(line) ? OutputLineKind.Warning : OutputLineKind.Normal;
 }
+
+/// <summary>The processes a process started, for stopping what a shell is running without stopping the shell.</summary>
+public static class ProcessTree
+{
+    /// <summary>The direct children of <paramref name="parent"/> among (process id, parent id) pairs.</summary>
+    public static IReadOnlyList<int> Children(IEnumerable<(int Pid, int Parent)> processes, int parent) =>
+        processes.Where(p => p.Parent == parent && p.Pid != parent).Select(p => p.Pid).ToList();
+}

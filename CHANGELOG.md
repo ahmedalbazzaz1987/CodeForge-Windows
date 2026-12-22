@@ -16,6 +16,9 @@
   aren't cut after the first one.
 - A problem reported both by the run and by the language server (a Python syntax error, with Jedi's message ending
   "(file:///…, line 1)") is listed **once**, as in the Mac version.
+- **Ctrl+C in the Terminal stops the running command** (a script, a server, a program waiting for input) and keeps
+  the shell: it used a taskkill filter that doesn't exist ("The search filter cannot be recognized"), so it stopped
+  nothing.
 - Lua has an install hint (`winget install DEVCOM.Lua`).
 
 ## 0.12.16

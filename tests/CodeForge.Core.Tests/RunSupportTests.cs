@@ -159,6 +159,15 @@ public class RunSupportTests
         Assert.Null(BrowserCommand.Build("", "https://x"));
     }
 
+    /// <summary>QA campaign on Windows: Ctrl+C in the Terminal stopped nothing. It stops the shell's children only.</summary>
+    [Fact]
+    public void FindsTheProcessesAShellStarted()
+    {
+        var processes = new[] { (10, 1), (20, 10), (21, 10), (30, 20), (10, 10), (40, 2) };
+        Assert.Equal([20, 21], ProcessTree.Children(processes, 10).ToArray());   // their own children go with them (Kill entireProcessTree)
+        Assert.Empty(ProcessTree.Children(processes, 99));
+    }
+
     /// <summary>QA campaign on Windows: shell scripts said "bash isn't installed" although Git for Windows was installed.</summary>
     [Fact]
     public void FindsGitForWindowsBash()

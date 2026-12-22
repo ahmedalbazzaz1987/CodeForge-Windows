@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -188,19 +189,62 @@ public sealed class Terminal
         }
     }
 
-    /// <summary>Ctrl+C: stops what PowerShell is running by ending its child processes, not the shell itself.</summary>
+    /// <summary>
+    /// Ctrl+C: stops what PowerShell is running by ending its child processes (and theirs), not the shell itself.
+    /// (It used taskkill's PARENTPID filter, which taskkill doesn't have: "The search filter cannot be recognized".)
+    /// </summary>
     private void Interrupt()
     {
         if (shell is not { HasExited: false }) return;
+        var parent = shellPid != 0 ? shellPid : shell.Id;
+        foreach (var child in ProcessTree.Children(RunningProcesses(), parent))
+        {
+            try { using var process = Process.GetProcessById(child); process.Kill(entireProcessTree: true); }
+            catch (Exception) { }   // it ended on its own meanwhile
+        }
+        Append("^C\n");
+    }
+
+    /// <summary>Every running process with its parent's id, from a Windows process snapshot.</summary>
+    private static List<(int Pid, int Parent)> RunningProcesses()
+    {
+        var result = new List<(int, int)>();
+        var snapshot = CreateToolhelp32Snapshot(SnapProcess, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1)) return result;
         try
         {
-            var parent = shellPid != 0 ? shellPid : shell.Id;
-            var kill = new ProcessStartInfo("taskkill", $"/F /T /FI \"PID ne {parent}\" /FI \"PARENTPID eq {parent}\"") { CreateNoWindow = true, UseShellExecute = false };
-            Process.Start(kill);
-            Append("^C\n");
+            var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
+            for (var more = Process32FirstW(snapshot, ref entry); more; more = Process32NextW(snapshot, ref entry))
+                result.Add(((int)entry.ProcessId, (int)entry.ParentProcessId));
         }
-        catch (Exception) { }
+        finally { CloseHandle(snapshot); }
+        return result;
     }
+
+    private const uint SnapProcess = 0x2;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry
+    {
+        public uint Size, Usage, ProcessId;
+        public IntPtr DefaultHeapId;
+        public uint ModuleId, Threads, ParentProcessId;
+        public int BasePriority;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string ExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
 
     public void Stop()
     {
