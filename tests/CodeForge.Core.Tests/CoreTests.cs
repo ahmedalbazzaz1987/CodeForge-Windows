@@ -51,6 +51,21 @@ public class DiagnosticParserTests
         Assert.Equal("Type 'string' is not assignable to type 'number'.", ts[0].Message);
     }
 
+    /// <summary>QA campaign on Windows (0.14.17): bash's errors (Git for Windows' bash) left the Error List empty.</summary>
+    [Fact]
+    public void ReadsBashErrors()
+    {
+        var list = DiagnosticParser.Parse("""
+            > bash "C:\qa\report.sh"
+            C:\qa\report.sh: line 1: syntax error near unexpected token `fi'
+            C:\qa\report.sh: line 1: `fi'
+            C:\qa\report.sh: line 8: 45.5: arithmetic syntax error: invalid arithmetic operator (error token is ".5")
+            """);
+        Assert.Equal([@"C:\qa\report.sh:1 syntax error near unexpected token `fi'",
+                      @"C:\qa\report.sh:8 45.5: arithmetic syntax error: invalid arithmetic operator (error token is "".5"")"],
+                     list.Select(d => $"{d.File}:{d.Line} {d.Message}").ToArray());
+    }
+
     /// <summary>QA campaign on Windows: PowerShell errors left the Error List empty (output copied from the run).</summary>
     [Fact]
     public void ReadsPowerShellErrors()

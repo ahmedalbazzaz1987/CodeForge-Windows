@@ -1754,7 +1754,9 @@ public partial class MainWindow : Window
         if (testRun) ShowTestResults(TestResults.Parse(OutputText.Text));
         testRun = false;
         var errors = diagnostics.Count(d => d.Severity == Severity.Error);
-        StatusText.Text = code == 0 ? $"Finished in {seconds:0.00}s" : errors > 0 ? $"Failed — {errors} error{(errors == 1 ? "" : "s")}" : $"Failed (exit code {ExitCodes.Describe(code)})";
+        // A run can succeed with problems listed (TypeScript still runs after a type error), as the Mac version says.
+        var listed = errors > 0 ? $" — {errors} error{(errors == 1 ? "" : "s")} in the Error List" : "";
+        StatusText.Text = code == 0 ? $"Finished in {seconds:0.00}s{listed}" : errors > 0 ? $"Failed — {errors} error{(errors == 1 ? "" : "s")}" : $"Failed (exit code {ExitCodes.Describe(code)})";
         if (code != 0 && errors > 0) ShowPanel(ErrorsTab);
         UpdateChrome();
         UpdateBranch();

@@ -20,7 +20,7 @@ public sealed record Diagnostic(Severity Severity, string Message, string File, 
 /// unhandled exceptions and failed tests (the first stack frame with a file and line), PHP (<c>Parse error: … in file.php on
 /// line 2</c>), Lua (<c>lua: file.lua:2: message</c>, where a long path is cut to <c>.../end/of/path.lua</c>), sqlite3 (<c>Parse error near line 1: …</c>, which names no file: it is the file that was run) and F# messages
 /// that go on over the next lines, and PowerShell (Windows PowerShell's <c>At file.ps1:3 char:5</c>, PowerShell 7's
-/// <c>ParserError: file.ps1:3</c> followed by <c>| message</c>).
+/// <c>ParserError: file.ps1:3</c> followed by <c>| message</c>), and bash (<c>script.sh: line 3: message</c>).
 /// Windows paths with drive letters (<c>C:\…</c>) are understood.
 /// </summary>
 public static partial class DiagnosticParser
@@ -73,6 +73,9 @@ public static partial class DiagnosticParser
 
     [GeneratedRegex(@"^\s*(?:Line |\d+ )?\|(.*)$")]
     private static partial Regex PowerShell7Line();
+
+    [GeneratedRegex(@"^(.+?\.(?:sh|bash|zsh|command)): line (\d+): (.+)$")]
+    private static partial Regex Bash();
 
     [GeneratedRegex(@"^lua[\d.]*: (.+?\.lua):(\d+): (.+)$")]
     private static partial Regex Lua();
@@ -149,6 +152,14 @@ public static partial class DiagnosticParser
                     seen.Add(results[index]);
                     continue;
                 }
+            }
+            if ((match = Bash().Match(line)).Success)
+            {
+                // bash repeats the line it couldn't read as "script.sh: line 1: `fi'": that's the code, not another problem.
+                var said = match.Groups[3].Value;
+                if (!(said.StartsWith('`') && said.EndsWith('\'')))
+                    Add(new Diagnostic(Severity.Error, said, match.Groups[1].Value, int.Parse(match.Groups[2].Value)));
+                continue;
             }
             if ((match = Php().Match(line)).Success)
             {
