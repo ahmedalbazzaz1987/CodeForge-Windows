@@ -294,6 +294,29 @@ public class TemplateTests
         Assert.Contains("dotnet new install", ProjectTemplates.CreationFailureHint(ProjectTemplates.All.Single(t => t.Id == "grpc"), output));
     }
 
+    /// <summary>QA campaign (Windows 0.14.17): Avalonia's templates made a .NET 11 project the .NET 10 SDK couldn't build (NETSDK1045).</summary>
+    [Fact]
+    public void SetsANewProjectToTheInstalledSdk()
+    {
+        var folder = Directory.CreateTempSubdirectory("cf-sdk").FullName;
+        try
+        {
+            var app = Path.Combine(folder, "App.csproj");
+            File.WriteAllText(app, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+            Directory.CreateDirectory(Path.Combine(folder, "Desktop"));
+            var desktop = Path.Combine(folder, "Desktop", "Desktop.csproj");
+            File.WriteAllText(desktop, "<TargetFrameworks>net11.0-windows;net10.0-windows;net8.0</TargetFrameworks>");
+            var current = Path.Combine(folder, "Lib.vbproj");
+            File.WriteAllText(current, "<TargetFramework>net10.0</TargetFramework>");
+            Assert.Equal(2, ProjectTemplates.MatchInstalledSdk(folder, ProjectTemplates.SdkMajor("10.0.405")).Count);
+            Assert.Contains("<TargetFramework>net10.0</TargetFramework>", File.ReadAllText(app));
+            Assert.Equal("<TargetFrameworks>net10.0-windows;net8.0</TargetFrameworks>", File.ReadAllText(desktop));
+            Assert.Equal("<TargetFramework>net10.0</TargetFramework>", File.ReadAllText(current));
+            Assert.Empty(ProjectTemplates.MatchInstalledSdk(folder, 0));   // dotnet --version didn't answer: leave it
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     [Fact]
     public void CreatesFileTemplates()
     {

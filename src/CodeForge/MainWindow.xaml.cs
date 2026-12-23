@@ -2183,6 +2183,19 @@ public partial class MainWindow : Window
         CreateProject(template, name, location);
     }
 
+    /// <summary>The installed .NET SDK's version (<c>dotnet --version</c>), or "" when dotnet doesn't answer in time.</summary>
+    private static string DotNetSdkVersion()
+    {
+        try
+        {
+            using var dotnet = Process.Start(new ProcessStartInfo("dotnet", "--version")
+                { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+            var version = dotnet.StandardOutput.ReadToEnd();
+            return dotnet.WaitForExit(10_000) ? version.Trim() : "";
+        }
+        catch (Exception) { return ""; }
+    }
+
     /// <summary>What New Project does once a template, name and location are chosen (also the "template:" test action).</summary>
     private void CreateProject(ProjectTemplate template, string name, string location)
     {
@@ -2192,6 +2205,10 @@ public partial class MainWindow : Window
             if (Directory.Exists(folder)) { ShowError($"“{name}” already exists", "Choose a different name or location."); return; }
             afterRun = () =>
             {
+                // A template from NuGet (Avalonia) can target a newer .NET than the SDK here: such a project couldn't build.
+                var sdk = ProjectTemplates.SdkMajor(DotNetSdkVersion());
+                if (ProjectTemplates.MatchInstalledSdk(folder, sdk).Count > 0)
+                    AppendOutput($"The template targets a newer .NET than the SDK installed here, so the project now targets .NET {sdk}.\n");
                 SetWorkspace(folder, restoreFiles: false);
                 OpenPath(Path.Combine(folder, template.MainFile.Replace('/', '\\')));
             };

@@ -9,7 +9,7 @@ namespace CodeForge.Core;
 public sealed record ProjectTemplate(string Id, string Name, string Summary, string Tags, string Group, string MainFile,
                                      string? Command = null, IReadOnlyDictionary<string, string>? Files = null, string? RunCommand = null);
 
-public static class ProjectTemplates
+public static partial class ProjectTemplates
 {
     private static ProjectTemplate DotNet(string id, string name, string summary, string tags, string mainFile, string command) =>
         new(id, name, summary, tags, ".NET", mainFile, "dotnet new " + command + " -o \"{folder}\" -n {ident}");
@@ -171,6 +171,48 @@ public static class ProjectTemplates
             : $"This .NET SDK doesn't have the {template.Name} template. Install the newest .NET SDK, or add the template " +
               "with `dotnet new install <package>`, then create the project again.";
     }
+
+    /// <summary>
+    /// A new project made for a newer .NET than the SDK installed here can't build ("NETSDK1045: The current .NET SDK
+    /// does not support targeting .NET 11.0"): Avalonia's templates from NuGet target the newest .NET. This sets such a
+    /// project to the installed SDK's version and returns the files it changed. Platform targets keep their suffix
+    /// (net11.0-windows → net10.0-windows).
+    /// </summary>
+    public static List<string> MatchInstalledSdk(string folder, int sdkMajor)
+    {
+        var changed = new List<string>();
+        if (sdkMajor <= 0 || !Directory.Exists(folder)) return changed;
+        foreach (var project in Directory.EnumerateFiles(folder, "*.*proj", SearchOption.AllDirectories)
+                     .Where(f => DotNetProject().IsMatch(f) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")))
+        {
+            var text = File.ReadAllText(project);
+            var updated = TargetFramework().Replace(text, element =>
+            {
+                // Each framework in <TargetFramework(s)>: too new ones become the installed SDK's; repeats go.
+                var frameworks = element.Groups[2].Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(f => Framework().Match(f) is { Success: true } m && int.Parse(m.Groups[1].Value) > sdkMajor
+                        ? $"net{sdkMajor}.0{m.Groups[2].Value}" : f)
+                    .Distinct().ToList();
+                return $"{element.Groups[1].Value}{string.Join(";", frameworks)}{element.Groups[3].Value}";
+            });
+            if (updated == text) continue;
+            File.WriteAllText(project, updated);
+            changed.Add(project);
+        }
+        return changed;
+    }
+
+    /// <summary>"10.0.405" → 10, from <c>dotnet --version</c>.</summary>
+    public static int SdkMajor(string version) => int.TryParse(version.Trim().Split('.')[0], out var major) ? major : 0;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.(cs|vb|fs)proj$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex DotNetProject();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(<TargetFrameworks?>)([^<]*)(</TargetFrameworks?>)")]
+    private static partial System.Text.RegularExpressions.Regex TargetFramework();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^net(\d+)\.0(-[A-Za-z0-9.]+)?$")]
+    private static partial System.Text.RegularExpressions.Regex Framework();
 
     /// <summary>The file opened after a project is created: a path can hold the name too (Sources/{{ident}}/main.swift).</summary>
     public static string MainFile(ProjectTemplate template, string name) => Expand(template.MainFile, name);
