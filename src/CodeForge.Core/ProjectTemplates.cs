@@ -158,6 +158,20 @@ public static class ProjectTemplates
     public static string? CreationCommand(ProjectTemplate template, string name) =>
         template.Command?.Replace("{folder}", name).Replace("{ident}", Identifier(name));
 
+    /// <summary>
+    /// What to do when creating a project failed for a known reason, said in plain words: dotnet only answers
+    /// "No templates or subcommands found matching: 'maui'" when the MAUI workload isn't installed.
+    /// </summary>
+    public static string? CreationFailureHint(ProjectTemplate template, string output)
+    {
+        if (!output.Contains("No templates or subcommands found matching")) return null;
+        return template.Id == "maui"
+            ? "The .NET MAUI templates come with the MAUI workload. Install it with `dotnet workload install maui` " +
+              "(about 2 GB; it asks for administrator rights), then create the project again."
+            : $"This .NET SDK doesn't have the {template.Name} template. Install the newest .NET SDK, or add the template " +
+              "with `dotnet new install <package>`, then create the project again.";
+    }
+
     /// <summary>The file opened after a project is created: a path can hold the name too (Sources/{{ident}}/main.swift).</summary>
     public static string MainFile(ProjectTemplate template, string name) => Expand(template.MainFile, name);
 

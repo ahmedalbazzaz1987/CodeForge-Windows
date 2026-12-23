@@ -283,6 +283,17 @@ public class TemplateTests
         Assert.Equal(ProjectTemplates.All.Count, ProjectTemplates.All.Select(t => t.Id).Distinct().Count());
     }
 
+    /// <summary>QA campaign (Windows 0.14.17): New Project ▸ .NET MAUI App ended with "Failed (exit code 103)" and no reason.</summary>
+    [Fact]
+    public void ExplainsAMissingMauiWorkload()
+    {
+        var maui = ProjectTemplates.All.Single(t => t.Id == "maui");
+        const string output = "No templates or subcommands found matching: 'maui'.\nDid you mean one of the following templates?\n";
+        Assert.Contains("dotnet workload install maui", ProjectTemplates.CreationFailureHint(maui, output));
+        Assert.Null(ProjectTemplates.CreationFailureHint(maui, "The template \"MAUI\" was created successfully."));
+        Assert.Contains("dotnet new install", ProjectTemplates.CreationFailureHint(ProjectTemplates.All.Single(t => t.Id == "grpc"), output));
+    }
+
     [Fact]
     public void CreatesFileTemplates()
     {

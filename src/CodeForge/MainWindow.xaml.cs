@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private string? runFile;
     private bool openedBrowser;
     private Action? afterRun;
+    /// <summary>The template a New Project command is creating, to explain a failure (a missing workload).</summary>
+    private ProjectTemplate? creatingTemplate;
     private readonly Dictionary<EditorDocument, HtmlDesignHost> htmlPages = [];
     /// <summary>The run is Run All Tests: its results go to Test Explorer.</summary>
     private bool testRun;
@@ -1758,6 +1760,15 @@ public partial class MainWindow : Window
         var listed = errors > 0 ? $" — {errors} error{(errors == 1 ? "" : "s")} in the Error List" : "";
         StatusText.Text = code == 0 ? $"Finished in {seconds:0.00}s{listed}" : errors > 0 ? $"Failed — {errors} error{(errors == 1 ? "" : "s")}" : $"Failed (exit code {ExitCodes.Describe(code)})";
         if (code != 0 && errors > 0) ShowPanel(ErrorsTab);
+        if (creatingTemplate is { } created)
+        {
+            creatingTemplate = null;
+            if (code != 0 && ProjectTemplates.CreationFailureHint(created, OutputText.Text) is { } hint)
+            {
+                AppendOutput(hint + "\n");
+                StatusText.Text = $"{created.Name} couldn't be created";
+            }
+        }
         UpdateChrome();
         UpdateBranch();
         var next = afterRun;
@@ -2185,6 +2196,7 @@ public partial class MainWindow : Window
                 OpenPath(Path.Combine(folder, template.MainFile.Replace('/', '\\')));
             };
             RunCommand(command, location, $"Creating {template.Name}…", Languages.ById("csharp"));
+            creatingTemplate = template;
             return;
         }
         try
