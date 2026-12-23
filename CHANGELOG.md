@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.18
+
+- **New Project ▸ Avalonia makes a project that builds**: Avalonia's templates from NuGet target the newest .NET
+  (.NET 11), which the .NET 10 SDK can't build ("NETSDK1045"). Kryndev sets a new project to the installed SDK's
+  version and says so in the Output window.
+- **New Project ▸ .NET MAUI App explains a missing workload** in plain words (`dotnet workload install maui`) instead
+  of only "Failed (exit code 103)".
+- The Error List reads **bash** errors (`script.sh: line 3: …`), from Git for Windows' bash.
+- After a run that succeeded with problems in the Error List (TypeScript runs after a type error), the status bar
+  says how many, as in the Mac version.
+
 ## 0.14.17
 
 - **The same version number as the Mac version from now on** (0.14.17 on both), with the same features: everything
