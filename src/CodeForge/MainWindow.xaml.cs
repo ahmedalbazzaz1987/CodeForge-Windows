@@ -2188,8 +2188,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var dotnet = Process.Start(new ProcessStartInfo("dotnet", "--version")
-                { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+            var info = new ProcessStartInfo("dotnet", "--version") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+            info.Environment["DOTNET_NOLOGO"] = "1";
+            using var dotnet = Process.Start(info)!;
             var version = dotnet.StandardOutput.ReadToEnd();
             return dotnet.WaitForExit(10_000) ? version.Trim() : "";
         }

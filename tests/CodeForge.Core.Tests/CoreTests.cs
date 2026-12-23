@@ -313,6 +313,8 @@ public class TemplateTests
             Assert.Equal("<TargetFrameworks>net10.0-windows;net8.0</TargetFrameworks>", File.ReadAllText(desktop));
             Assert.Equal("<TargetFramework>net10.0</TargetFramework>", File.ReadAllText(current));
             Assert.Empty(ProjectTemplates.MatchInstalledSdk(folder, 0));   // dotnet --version didn't answer: leave it
+            Assert.Equal(10, ProjectTemplates.SdkMajor("\r\nWelcome to .NET 10.0!\r\n---------------------\r\nSDK Version: 10.0.405\r\n\r\n10.0.405\r\n"));
+            Assert.Equal(0, ProjectTemplates.SdkMajor(""));
         }
         finally { Directory.Delete(folder, true); }
     }

@@ -202,8 +202,10 @@ public static partial class ProjectTemplates
         return changed;
     }
 
-    /// <summary>"10.0.405" → 10, from <c>dotnet --version</c>.</summary>
-    public static int SdkMajor(string version) => int.TryParse(version.Trim().Split('.')[0], out var major) ? major : 0;
+    /// <summary>"10.0.405" → 10, from <c>dotnet --version</c>: its last line that is a version (the first run prints a welcome first).</summary>
+    public static int SdkMajor(string output) =>
+        output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0 && char.IsDigit(l[0]) && l.Contains('.')) is { } version
+        && int.TryParse(version.Split('.')[0], out var major) ? major : 0;
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\.(cs|vb|fs)proj$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex DotNetProject();
