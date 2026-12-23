@@ -1763,9 +1763,9 @@ public partial class MainWindow : Window
         if (creatingTemplate is { } created)
         {
             creatingTemplate = null;
-            if (code != 0 && ProjectTemplates.CreationFailureHint(created, OutputText.Text) is { } hint)
+            if (code != 0 && ProjectTemplates.CreationFailureHint(created, OutputText.Text) is { } failureHint)
             {
-                AppendOutput(hint + "\n");
+                AppendOutput(failureHint + "\n");
                 StatusText.Text = $"{created.Name} couldn't be created";
             }
         }
